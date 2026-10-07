@@ -1,0 +1,376 @@
+import pandas as pd
+import re
+from sklearn.linear_model import LinearRegression
+from IPython.display import display
+
+
+
+# CREAR EL DF DE PARTIDOS
+
+# Nos creamos la primera variable, partidos, por lo que cargamos los csv que nos afectan
+df_matches = pd.read_csv("Datasets de Trabajo-20261001/matches_mundial2026.csv", sep=";") # lista de partidos
+df_stages = pd.read_csv("Datasets de Trabajo-20261001/tournament_stages.csv", sep=",") # nombre rondas y fases
+df_venues = pd.read_csv("Datasets de Trabajo-20261001/worldcup_venues.csv", sep=";") # nombre estadios, ciudades y paises
+df_teams = pd.read_csv("Datasets de Trabajo-20261001/2026nationalteams.csv", sep=",") # nombre de selecciones
+df_referees = pd.read_csv("Datasets de Trabajo-20261001/index_referees.csv", sep=";") # nombre de árbitros
+
+# quitamos los posibles espacios en blanco de las cabeceras
+for df in [df_matches, df_stages, df_venues, df_teams, df_referees]:
+    df.columns = df.columns.str.replace('\ufeff', '').str.strip()
+
+# Realizamos una exploración inicial: contenido, tamaño y tipos de datos
+for nombre, df in [('Partidos', df_matches), ('Ronda / fase', df_stages),('Selecciones', df_teams), ('Estadios, ciudades (países)', df_venues), ('Arbitros', df_referees)]:
+    print(nombre)
+    print("Filas y columnas:", df.shape)
+    display(df.head())
+    df.info()
+
+# Quitamos los duplicados en los df de las columnas que nos interesan para luego
+df_stages = df_stages.drop_duplicates(subset=['stage_id'])
+df_venues = df_venues.drop_duplicates(subset=['venue_id'])
+df_teams = df_teams.drop_duplicates(subset=['team_id'])
+df_referees = df_referees.iloc[:, [0, 1]].drop_duplicates(subset=['referee_id'])
+df_matches = df_matches.drop_duplicates(subset=['match_id'])
+
+
+# Ahora vamos a unir toda la información en nuestra variable partidos:
+partidos = pd.merge(df_matches, df_stages[['stage_id', 'stage_name']], on='stage_id', how='left')
+partidos = pd.merge(partidos, df_venues[['venue_id', 'stadium_name', 'city', 'country']], on='venue_id', how='left')
+#seleccion_local
+partidos = pd.merge(partidos, df_teams[['team_id','team_name']],left_on='home_team_id',right_on='team_id', how='left') 
+partidos = partidos.rename(columns={'team_name': 'seleccion_local'})
+
+#seleccion_visitante
+partidos = pd.merge(partidos, df_teams[['team_id','team_name']],left_on='away_team_id',right_on='team_id', how='left') 
+partidos = partidos.rename(columns={'team_name': 'seleccion_visitante'})
+
+
+partidos = pd.merge(partidos, df_referees[['referee_id','name']], on='referee_id', how='left') 
+partidos = partidos.rename(columns={'name': 'arbitro_partido'})
+
+# Ahora tenemos que añadir la columna 'prorroga', siendo de tipo (SI/NO)
+partidos['prorroga'] = partidos['result_type'].apply(lambda x: 'SI' if x in ['AET', 'Penalties'] else 'NO') 
+
+
+# Vamos a poner el nombre de las columnas que aparece en el pdf
+partidos = partidos.rename(columns={'stage_name': 'ronda','stadium_name': 'estadio',
+    'city': 'ciudad_partido','country': 'pais_partido','home_score': 'marcador_local',
+    'away_score': 'marcador_visitante','home_penalty_score': 'penalty_local','away_penalty_score': 'penalty_visitante'})
+
+# Ahora ponemos la fecha en el formato del pdf (dd/mmmm/aa) usando regex
+# este diccionario nos va a servir para mapear el mes (en ingles o español)con su número
+
+meses_map = {
+    'junio': '06', 'jun': '06', 'june': '06',
+    'julio': '07', 'jul': '07', 'july': '07'}
+
+def normalizar_fecha(fecha: str):
+    if pd.isna(fecha):
+        return None
+    fecha_str = str(fecha).strip()
+
+    # fechas tipo 19 de julio de 2026
+    m1 = re.match(r'^(\d{1,2})\s+de\s+([a-zA-Z]+)\s+de\s+(\d{4})$',fecha_str)
+    if m1:
+        dia, mes, anio = m1.group(1), m1.group(2).lower(), m1.group(3)
+        mes_a_num = meses_map.get(mes, '06') # 06 por defecto
+        fecha_str = f"{dia}/{mes_a_num}/{anio}"
+
+    # fechas tipo 20260719
+    m2 = re.match(r'^(\d{4})(\d{2})(\d{2})$', fecha_str)
+    if m2:
+        fecha_str = f"{m2.group(3)}/{m2.group(2)}/{m2.group(1)}"
+
+    # fechas tipo ISO 2026-07-19T19:00:00Z
+    m3 = re.match(r'^(\d{4})-(\d{2})-(\d{2})T', fecha_str)
+    if m3:
+        fecha_str = f"{m3.group(3)}/{m3.group(2)}/{m3.group(1)}"
+
+    # fechas tipo 07-19-2026
+    m4 = re.match(r'^(\d{2})-(\d{2})-(\d{4})$', fecha_str)
+    if m4:
+        fecha_str = f"{m4.group(2)}/{m4.group(1)}/{m4.group(3)}"
+
+    m_std = re.match(r'^(\d{2})/(\d{2})/(\d{4})$', fecha_str)
+    if m_std:
+        return pd.to_datetime(fecha_str, format='%d/%m/%Y', errors='coerce')
+
+    return pd.to_datetime(fecha_str, errors='coerce', dayfirst=True)
+
+fechas_dt = partidos['date'].apply(normalizar_fecha)
+partidos['fecha_partido'] = fechas_dt.dt.strftime('%d/%B/%y').str.lower()
+
+# Ahora nos quedamos con las 13 columnas que queremos con su respectivo nombre
+columnas_partidos = ['fecha_partido', 'ronda', 'estadio', 'ciudad_partido', 'pais_partido',
+    'seleccion_local', 'seleccion_visitante', 'marcador_local', 'marcador_visitante',
+    'prorroga', 'penalty_local', 'penalty_visitante', 'arbitro_partido']
+
+partidos = partidos[columnas_partidos]
+
+partidos.index = range(1, len(partidos) + 1)
+partidos.index.name = 'index_partido'
+
+partidos['penalty_local'] = partidos['penalty_local'].fillna(0).astype(int)
+partidos['penalty_visitante'] = partidos['penalty_visitante'].fillna(0).astype(int)
+partidos['arbitro_partido'] = partidos['arbitro_partido'].fillna('Por determinar')
+
+# Ahora vamos a tratar los nulos y los duplicados
+for columna in partidos.columns:
+    nulos = partidos[columna].isna().sum()
+    if nulos != 0:
+        print(f"Columna '{columna}': {nulos} valores nulos")
+
+print(partidos)
+
+
+
+
+# CREAR EL DATAFRAME DE JUGADORES
+
+# Nos creamos la variable jugadores, por lo que cargamos los csv que nos afectan
+df_players = pd.read_csv("Datasets de Trabajo-20261001/2026squads_and_players.csv", sep=";") # datos de jugadores
+df_stats = pd.read_csv("Datasets de Trabajo-20261001/2026player_stats.csv", sep=";") # estadísticas del mundial
+df_teams_jugadores = pd.read_csv("Datasets de Trabajo-20261001/2026nationalteams.csv", sep=",") # selecciones
+
+# Quitamos los posibles espacios en blanco de las cabeceras
+for df in [df_players, df_stats, df_teams_jugadores]:
+    df.columns = df.columns.str.replace('\ufeff', '').str.strip()
+
+# Realizamos una exploración inicial: contenido, tamaño y tipos de datos
+for nombre, df in [('Jugadores', df_players), ('Estadísticas', df_stats),
+                   ('Selecciones', df_teams_jugadores)]:
+    print(nombre)
+    print("Filas y columnas:", df.shape)
+    display(df.head())
+    df.info()
+
+# Ahora vamos a unir toda la información en nuestra variable jugadores
+jugadores = pd.merge(
+    df_players,
+    df_stats[['player_id', 'matches_played', 'minutes_played', 'goals',
+              'assists', 'shots', 'yellow_cards', 'red_cards',
+              'saves', 'goals_conceded', 'average_rating']],
+    on='player_id', how='left'
+)
+
+# Evitamos que las selecciones repetidas multipliquen las filas al unir
+jugadores = pd.merge(
+    jugadores,
+    df_teams_jugadores[['team_id', 'team_name']].drop_duplicates(),
+    on='team_id', how='left'
+)
+
+# Vamos a poner los nombres de las columnas que aparecen en el pdf
+jugadores = jugadores.rename(columns={
+    'player_name': 'nombre_jugador',
+    'team_name': 'seleccion_nacional',
+    'club_team': 'club_jugador',
+    'caps': 'partidos_seleccion',
+    'position': 'posicion',
+    'market_value_eur': 'valor_mercado',
+    'matches_played': 'partidos_jugados',
+    'minutes_played': 'minutos_jugados',
+    'goals': 'goles',
+    'assists': 'asistencias',
+    'shots': 'tiros',
+    'yellow_cards': 'tarjetas_amarillas',
+    'red_cards': 'tarjetas_rojas',
+    'saves': 'paradas',
+    'goals_conceded': 'goles_concedidos',
+    'average_rating': 'calificacion_media'
+})
+
+# Ponemos las posiciones en español
+posiciones_map = {
+    'GK': 'portero', 'DEF': 'defensa',
+    'MID': 'centrocampista', 'FWD': 'delantero'
+}
+jugadores['posicion'] = jugadores['posicion'].map(posiciones_map)
+
+
+
+# Tratamiento de duplicados, nulos y anómalos
+
+# Hay un nombre "Mc" repetido, así que recuperamos sus nombres de verdad mediante player_id
+nombres_correctos = df_stats.set_index('player_id')['player_name']
+es_mc = jugadores['nombre_jugador'].eq('Mc')
+jugadores.loc[es_mc, 'nombre_jugador'] = (
+    jugadores.loc[es_mc, 'player_id'].map(nombres_correctos)
+)
+
+# Sustituir los nulos por 0 en los cuatro recuentos de quienes no han jugado
+columnas = ['goles', 'asistencias','tarjetas_amarillas', 'tarjetas_rojas']
+
+no_jugaron = jugadores['partidos_jugados'].eq(0)
+
+jugadores.loc[no_jugaron, columnas] = (
+    jugadores.loc[no_jugaron, columnas].fillna(0)
+)
+
+# seleccionamos los jugadores que no son porteros y cuyos valores de paradas o goles_concedidos están ausentes
+no_porteros = jugadores['posicion'].ne('portero')
+for columna in ['paradas', 'goles_concedidos']:
+    nulos_no_porteros = no_porteros & jugadores[columna].isna()
+    jugadores.loc[nulos_no_porteros, columna] = pd.NA
+
+
+
+# Ponemos el nombre del jugador como índice y seleccionamos las 15 columnas
+jugadores = jugadores.set_index('nombre_jugador')
+jugadores = jugadores[[
+    'seleccion_nacional', 'club_jugador', 'partidos_seleccion',
+    'posicion', 'valor_mercado', 'partidos_jugados', 'minutos_jugados',
+    'goles', 'asistencias', 'tiros', 'tarjetas_amarillas', 'tarjetas_rojas',
+    'paradas', 'goles_concedidos', 'calificacion_media'
+]]
+
+# Aplicamos los tipos de datos correspondientes
+# Int64 permite mantener los nulos para tratarlos en los siguientes pasos
+columnas_enteras = [
+    'partidos_seleccion', 'partidos_jugados', 'minutos_jugados',
+    'goles', 'asistencias', 'tiros', 'tarjetas_amarillas',
+    'tarjetas_rojas', 'paradas', 'goles_concedidos'
+]
+jugadores[columnas_enteras] = jugadores[columnas_enteras].astype('Int64')
+
+for columna in ['valor_mercado', 'calificacion_media']:
+    jugadores[columna] = jugadores[columna].astype('float64')
+
+for columna in ['seleccion_nacional', 'club_jugador', 'posicion']:
+    jugadores[columna] = jugadores[columna].astype('string')
+
+jugadores.index = jugadores.index.astype('string')
+
+
+# Imputación de valor_mercado por la media
+jugadores["valor_mercado"] = jugadores["valor_mercado"].fillna(jugadores.groupby("seleccion_nacional")["valor_mercado"].transform("median"))
+
+
+
+
+# Imputación de calificacion_media por regresión para no porteros
+jugadores_imputed = jugadores.copy()
+
+predictores = ["goles", "asistencias","tarjetas_amarillas", "tarjetas_rojas"]
+
+# Usamos jugadores que hayan jugado y tengan todos los predictores
+validos = (
+    jugadores_imputed["posicion"].ne("portero").fillna(False)
+    & jugadores_imputed["partidos_jugados"].gt(0).fillna(False)
+    & jugadores_imputed[predictores].notna().all(axis=1)
+)
+
+entrenamiento = validos & jugadores_imputed["calificacion_media"].notna()
+mask = validos & jugadores_imputed["calificacion_media"].isna()
+
+model = LinearRegression().fit(
+    jugadores_imputed.loc[entrenamiento, predictores],
+    jugadores_imputed.loc[entrenamiento, "calificacion_media"]
+)
+
+jugadores_imputed.loc[mask, "calificacion_media"] = model.predict(
+    jugadores_imputed.loc[mask, predictores]
+)
+
+jugadores_imputed["imputed"] = mask
+
+
+
+# Imputación de calificacion_media por regresión para porteros
+jugadores_imputed = jugadores_imputed.copy()
+
+predictores = ["paradas", "goles_concedidos"]
+
+# Usamos jugadores que hayan jugado y tengan todos los predictores
+validos = (
+    jugadores_imputed["posicion"].eq("portero").fillna(False)
+    & jugadores_imputed["partidos_jugados"].gt(0).fillna(False)
+    & jugadores_imputed[predictores].notna().all(axis=1)
+)
+
+entrenamiento = validos & jugadores_imputed["calificacion_media"].notna()
+mask2 = validos & jugadores_imputed["calificacion_media"].isna()
+
+model = LinearRegression().fit(
+    jugadores_imputed.loc[entrenamiento, predictores],
+    jugadores_imputed.loc[entrenamiento, "calificacion_media"]
+)
+
+jugadores_imputed.loc[mask2, "calificacion_media"] = model.predict(
+    jugadores_imputed.loc[mask2, predictores]
+)
+
+jugadores_imputed["imputed"] = (mask | mask2)
+
+
+jugadores_imputed.head(10)
+
+
+
+
+# CREAR EL DATAFRAME DE EVENTOS
+
+df_players = pd.read_csv("Datasets de Trabajo-20261001/2026squads_and_players.csv", sep=";") # datos de jugadores
+df_teams = pd.read_csv("Datasets de Trabajo-20261001/2026nationalteams.csv", sep=",") # nombre de selecciones
+df_register = pd.read_csv("Datasets de Trabajo-20261001/2026match_register.csv", sep=";")
+
+# Quitamos los posibles espacios en blanco de las cabeceras
+for df in [df_players, df_teams, df_register]:
+    df.columns = df.columns.str.replace('\ufeff', '').str.strip()
+
+# Realizamos una exploración inicial: contenido, tamaño y tipos de datos
+for nombre, df in [('Jugadores', df_players), ('Registros', df_register),
+                   ('Selecciones', df_teams)]:
+    print(nombre)
+    print("Filas y columnas:", df.shape)
+    display(df.head())
+    df.info()
+
+# Quitamos los duplicados
+df_players = df_players.drop_duplicates(subset=['player_id'])
+df_teams = df_teams.drop_duplicates(subset=['team_id'])
+
+# Haecmos el merge con las columnas que queremos
+eventos = pd.merge(df_register, df_players[['player_id','player_name']], how="left", on="player_id")
+eventos = pd.merge(eventos, df_teams[['team_id', 'team_name']], how="left", on="team_id")
+
+# Llamamos a las columnas como queremos y nos quedamos con las que vamos a necesitar
+eventos = eventos.rename(columns={'minute': 'minuto_evento', 'event_type': 'tipo_evento', 'team_name': 'seleccion_evento', 'match_id':'index_partido', 'player_name':'nombre_jugador'})
+columns = ['minuto_evento', 'seleccion_evento', 'nombre_jugador', 'tipo_evento', 'index_partido']
+eventos = eventos[columns]
+
+# Ponemos index_evento como indice y hacemos que sea 1,2,3...
+eventos.index = range(1, len(eventos) + 1)
+eventos.index.name = 'index_evento'
+
+# Borramos filas fantasma en las que los registren no corresponden a ningun evento real
+eventos = eventos.dropna(subset=['index_partido', 'tipo_evento'])
+
+# Ahora vamos a revisar los valores anómalos para convertilos a Nan(negativos, más de 130 minutos)
+eventos.loc[(eventos['minuto_evento'] < 0) | (eventos['minuto_evento'] > 130), 'minuto_evento'] = None
+
+# Al hacer value_counts, hemos detectado que hay dos eventos iguales: VAR review y Review VAR, asi que los unimos
+# Unificamos el valor inconsistente 'Review VAR' a 'VAR Review'
+eventos['tipo_evento'] = eventos['tipo_evento'].replace('Review VAR', 'VAR Review')
+
+####################################################
+# Vemos los tipos de eventos que hay en tipo_evento
+print(eventos['tipo_evento'].value_counts(dropna=False))
+
+# APLICAMOS LA INTERPOLACIÓN EN LA COLUMNA MINUTO_EVENTOS
+# ordenamos primero para que se agrupen los eventos de un mismo partido y que la secuencia temporal sea real
+eventos = eventos.sort_values(by=['index_partido', 'index_evento'])
+for partido in eventos['index_partido'].unique():
+    eventos.loc[eventos['index_partido'] == partido, 'minuto_evento'] = (eventos.loc[eventos['index_partido'] == partido, 'minuto_evento']
+        .interpolate(method='linear')
+        .bfill())
+
+for columna in eventos.columns:
+    nulos = eventos[columna].isna().sum()
+    if nulos != 0:
+        print(f"Columna '{columna}': {nulos} valores nulos")
+
+# Eliminamos duplicados exactos
+eventos = eventos.drop_duplicates() 
+
+print(eventos)
