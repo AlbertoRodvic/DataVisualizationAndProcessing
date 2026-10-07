@@ -301,6 +301,7 @@ jugadores_imputed.loc[mask2, "calificacion_media"] = model.predict(
 )
 
 jugadores_imputed["imputed"] = (mask | mask2)
+jugadores = jugadores_imputed.drop(columns=["imputed"])
 
 
 jugadores_imputed.head(10)
@@ -379,5 +380,5 @@ print(eventos)
 
 # CONVERTIR A EXCELS COMO RESULTADOS
 partidos.to_excel("partidosWC26.xlsx")
-jugadores_imputed.to_excel("jugadoresWC2026.xlsx")
+jugadores.to_excel("jugadoresWC2026.xlsx")
 eventos.to_excel("eventosWC26.xlsx")
