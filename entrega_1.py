@@ -243,7 +243,7 @@ jugadores.index = jugadores.index.astype('string')
 
 
 # Imputación de valor_mercado por la media
-jugadores["valor_mercado"] = jugadores["valor_mercado"].fillna(jugadores.groupby("seleccion_nacional")["valor_mercado"].transform("median"))
+jugadores["valor_mercado"] = jugadores["valor_mercado"].fillna(jugadores.groupby("seleccion_nacional")["valor_mercado"].transform("mean"))
 
 
 
@@ -374,3 +374,10 @@ for columna in eventos.columns:
 eventos = eventos.drop_duplicates() 
 
 print(eventos)
+
+
+
+# CONVERTIR A EXCELS COMO RESULTADOS
+partidos.to_excel("partidosWC26.xlsx")
+jugadores_imputed.to_excel("jugadoresWC2026.xlsx")
+eventos.to_excel("eventosWC26.xlsx")
