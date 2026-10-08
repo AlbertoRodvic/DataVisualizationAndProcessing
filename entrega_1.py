@@ -67,7 +67,15 @@ meses_map = {
 def normalizar_fecha(fecha: str):
     if pd.isna(fecha):
         return None
-    fecha_str = str(fecha).strip()
+    fecha_str = str(fecha).strip().lower()
+
+    # Arreglo de las 3 fechas que aparecen en los datos (números 3, 87 y 99)
+    if ('06/12/2026' in fecha_str or '06/12/26' in fecha_str or 'december' in fecha_str):
+        return pd.to_datetime('12/06/2026', format='%d/%m/%Y')
+    if '07/04/2026' in fecha_str or 'april' in fecha_str:
+        return pd.to_datetime('04/07/2026', format='%d/%m/%Y')
+    if '07/11/2026' in fecha_str or 'november' in fecha_str:
+        return pd.to_datetime('11/07/2026', format='%d/%m/%Y')
 
     # fechas tipo 19 de julio de 2026
     m1 = re.match(r'^(\d{1,2})\s+de\s+([a-zA-Z]+)\s+de\s+(\d{4})$',fecha_str)
@@ -99,6 +107,15 @@ def normalizar_fecha(fecha: str):
 
 fechas_dt = partidos['date'].apply(normalizar_fecha)
 partidos['fecha_partido'] = fechas_dt.dt.strftime('%d/%B/%y').str.lower()
+
+# Quitamos los espacios en ronda y corregimos dónde haya mas de 10 penaltis
+partidos['ronda'] = partidos['ronda'].astype(str).str.strip()
+
+for col_pen in ['penalty_local', 'penalty_visitante']:
+    partidos[col_pen] = partidos[col_pen].fillna(0).astype(int)
+    partidos.loc[partidos[col_pen] >= 10, col_pen] = (
+        partidos.loc[partidos[col_pen] >= 10, col_pen] // 10
+    )
 
 # Ahora nos quedamos con las 13 columnas que queremos con su respectivo nombre
 columnas_partidos = ['fecha_partido', 'ronda', 'estadio', 'ciudad_partido', 'pais_partido',
@@ -331,8 +348,21 @@ for nombre, df in [('Jugadores', df_players), ('Registros', df_register),
 df_players = df_players.drop_duplicates(subset=['player_id'])
 df_teams = df_teams.drop_duplicates(subset=['team_id'])
 
+# Aplicamos la correción para los jugadores "Mc"    
+nombres_correctos = df_stats.set_index('player_id')['player_name']
+es_mc_p = df_players['player_name'].eq('Mc')
+df_players.loc[es_mc_p, 'player_name'] = df_players.loc[es_mc_p, 'player_id'].map(nombres_correctos)
+
 # Haecmos el merge con las columnas que queremos
-eventos = pd.merge(df_register, df_players[['player_id','player_name']], how="left", on="player_id")
+eventos = pd.merge(df_register, df_players[['player_id','player_name', 'team_id']], how="left", on="player_id")
+
+# Nos aseguramos de usar el team_id oficial del jugador
+if 'team_id_y' in eventos.columns:
+    eventos['team_id'] = eventos['team_id_y']
+    eventos = eventos.drop(columns=['team_id_x', 'team_id_y'])
+elif 'team_id' not in eventos.columns and 'team_id_x' in eventos.columns:
+    eventos['team_id'] = eventos['team_id_x']
+
 eventos = pd.merge(eventos, df_teams[['team_id', 'team_name']], how="left", on="team_id")
 
 # Llamamos a las columnas como queremos y nos quedamos con las que vamos a necesitar
@@ -340,19 +370,19 @@ eventos = eventos.rename(columns={'minute': 'minuto_evento', 'event_type': 'tipo
 columns = ['minuto_evento', 'seleccion_evento', 'nombre_jugador', 'tipo_evento', 'index_partido']
 eventos = eventos[columns]
 
-# Ponemos index_evento como indice y hacemos que sea 1,2,3...
-eventos.index = range(1, len(eventos) + 1)
-eventos.index.name = 'index_evento'
 
 # Borramos filas fantasma en las que los registren no corresponden a ningun evento real
 eventos = eventos.dropna(subset=['index_partido', 'tipo_evento'])
 
-# Ahora vamos a revisar los valores anómalos para convertilos a Nan(negativos, más de 130 minutos)
-eventos.loc[(eventos['minuto_evento'] < 0) | (eventos['minuto_evento'] > 130), 'minuto_evento'] = None
+# Ahora vamos a revisar los valores anómalos: nos quedamos con los NaN y con los que pertenecen a (0,130)
+eventos = eventos[(eventos["minuto_evento"].isna())| ((eventos["minuto_evento"] >= 0)& (eventos["minuto_evento"] <= 130))]
 
 # Al hacer value_counts, hemos detectado que hay dos eventos iguales: VAR review y Review VAR, asi que los unimos
 # Unificamos el valor inconsistente 'Review VAR' a 'VAR Review'
 eventos['tipo_evento'] = eventos['tipo_evento'].replace('Review VAR', 'VAR Review')
+
+# Eliminamos duplicados exactos
+eventos = eventos.drop_duplicates() 
 
 ####################################################
 # Vemos los tipos de eventos que hay en tipo_evento
@@ -360,25 +390,24 @@ print(eventos['tipo_evento'].value_counts(dropna=False))
 
 # APLICAMOS LA INTERPOLACIÓN EN LA COLUMNA MINUTO_EVENTOS
 # ordenamos primero para que se agrupen los eventos de un mismo partido y que la secuencia temporal sea real
-eventos = eventos.sort_values(by=['index_partido', 'index_evento'])
+eventos = eventos.sort_values(by=["index_partido"])
 for partido in eventos['index_partido'].unique():
     eventos.loc[eventos['index_partido'] == partido, 'minuto_evento'] = (eventos.loc[eventos['index_partido'] == partido, 'minuto_evento']
         .interpolate(method='linear')
         .bfill())
 
-for columna in eventos.columns:
-    nulos = eventos[columna].isna().sum()
-    if nulos != 0:
-        print(f"Columna '{columna}': {nulos} valores nulos")
+# ponemos el índice correcto con su nombre
+eventos = eventos.reset_index(drop=True)
+eventos['minuto_evento'] = eventos['minuto_evento'].round().astype(int)
+eventos['index_partido'] = eventos['index_partido'].astype(int)
 
-# Eliminamos duplicados exactos
-eventos = eventos.drop_duplicates() 
+eventos.index = range(1, len(eventos) + 1)
+eventos.index.name = 'index_evento'
 
-print(eventos)
 
 
 
 # CONVERTIR A EXCELS COMO RESULTADOS
-partidos.to_excel("partidosWC26.xlsx")
-jugadores.to_excel("jugadoresWC2026.xlsx")
-eventos.to_excel("eventosWC26.xlsx")
+partidos.to_excel("partidosWC26.xlsx", index= True)
+jugadores.to_excel("jugadoresWC2026.xlsx", index= True)
+eventos.to_excel("eventosWC26.xlsx", index= True)
