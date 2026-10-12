@@ -215,8 +215,8 @@ jugadores.loc[es_mc, 'nombre_jugador'] = (
     jugadores.loc[es_mc, 'player_id'].map(nombres_correctos)
 )
 
-# Sustituir los nulos por 0 en los cuatro recuentos de quienes no han jugado
-columnas = ['goles', 'asistencias','tarjetas_amarillas', 'tarjetas_rojas']
+# Sustituir los nulos por 0 en los cinco recuentos de quienes no han jugado
+columnas = ['goles', 'asistencias', 'tiros', 'tarjetas_amarillas', 'tarjetas_rojas']
 
 no_jugaron = jugadores['partidos_jugados'].eq(0)
 
@@ -224,7 +224,37 @@ jugadores.loc[no_jugaron, columnas] = (
     jugadores.loc[no_jugaron, columnas].fillna(0)
 )
 
+# Para quienes sí jugaron, los tiros ausentes son desconocidos, no cero
+# shots_on_target tampoco permite recuperarlos en los datos originales
+# Conservamos esos nulos; los goles no permiten deducir el total de tiros
+tiros_desconocidos = jugadores['partidos_jugados'].gt(0) & jugadores['tiros'].isna()
+print('Jugadores con participación y tiros desconocidos:', tiros_desconocidos.sum())
+
+# Los jugadores que no participaron no tienen una actuación que calificar
+# Conservamos su calificación ausente y los excluimos de ambas regresiones
+# No ponemos cero, porque significaría una actuación con rendimiento muy bajo
+
+# Revisamos las calificaciones iguales a cero antes de entrenar la regresión
+# El rango permitido es de 0 a 10 y no hay evidencia de que estos ceros sean nulos
+# Por eso los conservamos, también en el entrenamiento, sin sustituirlos
+calificaciones_cero = jugadores['partidos_jugados'].gt(0) & jugadores['calificacion_media'].eq(0)
+print('Jugadores con participación y calificación cero:')
+display(jugadores.loc[calificaciones_cero, ['player_id', 'nombre_jugador', 'calificacion_media']])
+
+# Álvaro Fidalgo tiene valor de mercado cero también en el csv original
+# No hay evidencia de que sea un dato ausente; lo conservamos antes de calcular las medias
+mercado_cero = jugadores['valor_mercado'].eq(0)
+print('Jugadores con valor de mercado cero:')
+display(jugadores.loc[mercado_cero, ['player_id', 'nombre_jugador', 'valor_mercado']])
+
+# El campo original se llama market_value_eur, pero no confirma la escala
+# Los datos disponibles no acreditan si son euros o millones de euros
+# Conservamos los valores numéricos originales, sin convertirlos ni añadir M€
+# Queda pendiente confirmar la escala en la documentación del dataset
+
 # seleccionamos los jugadores que no son porteros y cuyos valores de paradas o goles_concedidos están ausentes
+# Estas estadísticas no aplican a jugadores de campo; sus nulos no significan cero
+# Conservamos la diferencia entre no aplicable, desconocido y un recuento igual a cero
 no_porteros = jugadores['posicion'].ne('portero')
 for columna in ['paradas', 'goles_concedidos']:
     nulos_no_porteros = no_porteros & jugadores[columna].isna()
@@ -320,8 +350,13 @@ jugadores_imputed.loc[mask2, "calificacion_media"] = model.predict(
 jugadores_imputed["imputed"] = (mask | mask2)
 jugadores = jugadores_imputed.drop(columns=["imputed"])
 
+# Comprobamos el rango después de las regresiones, sin recortar las predicciones
+fuera_rango = jugadores['calificacion_media'].notna() & ~jugadores['calificacion_media'].between(0, 10)
+if fuera_rango.any():
+    raise ValueError('Hay calificaciones fuera del rango de 0 a 10; revisar las regresiones')
 
-jugadores_imputed.head(10)
+
+jugadores.head(10)
 
 
 
@@ -403,6 +438,31 @@ eventos['index_partido'] = eventos['index_partido'].astype(int)
 
 eventos.index = range(1, len(eventos) + 1)
 eventos.index.name = 'index_evento'
+
+# Comprobamos la diferencia entre los goles de jugadores y los marcadores
+# Los autogoles cuentan en el marcador, pero están separados de goals en las estadísticas
+# En los datos actuales: 297 goles de jugadores + 11 autogoles = 308 goles en los marcadores
+goles_jugadores = jugadores['goles'].sum()
+autogoles = pd.to_numeric(df_stats['own_goals'], errors='coerce').sum()
+goles_marcadores = partidos[['marcador_local', 'marcador_visitante']].sum().sum()
+print('Goles de jugadores:', goles_jugadores)
+print('Autogoles en las estadísticas originales:', autogoles)
+print('Goles en los marcadores:', goles_marcadores)
+print('Diferencia tras considerar los autogoles:', goles_marcadores - goles_jugadores - autogoles)
+
+# Contrastamos los eventos Goal con los marcadores por el identificador original del partido
+# No incluimos los goles de tandas de penaltis ni cambiamos datos para forzar la igualdad
+goles_por_partido = df_matches.set_index('match_id')[['home_score', 'away_score']].sum(axis=1).to_frame('goles_marcador')
+goles_eventos = eventos.loc[eventos['tipo_evento'].eq('Goal')].groupby('index_partido').size()
+goles_por_partido['goles_eventos'] = goles_eventos.reindex(goles_por_partido.index, fill_value=0)
+goles_por_partido['diferencia'] = goles_por_partido['goles_marcador'] - goles_por_partido['goles_eventos']
+print('Partidos con diferencias entre goles del marcador y eventos:')
+display(goles_por_partido.loc[goles_por_partido['diferencia'].ne(0)])
+
+# La igualdad del total con los autogoles no confirma todas las atribuciones por partido
+# Los eventos actuales contienen 305 Goal frente a 308 goles en los marcadores
+# Las estadísticas de autogoles son por jugador, sin partido; no permiten resolver cada caso
+# Conservamos las diferencias detectadas para revisarlas con una fuente más completa
 
 
 
