@@ -149,17 +149,36 @@ df_players = pd.read_csv("Datasets de Trabajo-20261001/2026squads_and_players.cs
 df_stats = pd.read_csv("Datasets de Trabajo-20261001/2026player_stats.csv", sep=";") # estadísticas del mundial
 df_teams_jugadores = pd.read_csv("Datasets de Trabajo-20261001/2026nationalteams.csv", sep=",") # selecciones
 
+# Cargamos también los csv pendientes para explorar todos los archivos del paquete
+df_eurocopa = pd.read_csv("Datasets de Trabajo-20261001/2001eurocopa_fem_stats.csv", sep=",") # eurocopa femenina de 2001
+df_lineups = pd.read_csv("Datasets de Trabajo-20261001/2026match_lineups.csv", sep=";") # alineaciones del mundial
+df_matches_historicos = pd.read_csv("Datasets de Trabajo-20261001/matches_mundial202.csv", sep=",") # mundiales anteriores
+df_register_jugadores = pd.read_csv("Datasets de Trabajo-20261001/2026match_register.csv", sep=";") # contraste de goles por jugador
+
 # Quitamos los posibles espacios en blanco de las cabeceras
-for df in [df_players, df_stats, df_teams_jugadores]:
+for df in [df_players, df_stats, df_teams_jugadores, df_eurocopa,
+           df_lineups, df_matches_historicos, df_register_jugadores]:
     df.columns = df.columns.str.replace('\ufeff', '').str.strip()
 
 # Realizamos una exploración inicial: contenido, tamaño y tipos de datos
 for nombre, df in [('Jugadores', df_players), ('Estadísticas', df_stats),
-                   ('Selecciones', df_teams_jugadores)]:
+                   ('Selecciones', df_teams_jugadores), ('Eurocopa femenina', df_eurocopa),
+                   ('Alineaciones', df_lineups), ('Mundiales anteriores', df_matches_historicos),
+                   ('Registros para contrastar jugadores', df_register_jugadores)]:
     print(nombre)
     print("Filas y columnas:", df.shape)
     display(df.head())
     df.info()
+    print('Valores nulos por columna:')
+    print(df.isna().sum())
+    print('Filas duplicadas:', df.duplicated().sum())
+
+# Comprobamos los años antes de decidir qué datos pertenecen al Mundial 2026
+print('Años de la Eurocopa femenina:', df_eurocopa['year'].unique())
+print('Años de los mundiales anteriores:', df_matches_historicos['Year'].unique())
+# La Eurocopa es de 2001 y el archivo histórico llega hasta 2022; no los unimos al Mundial 2026
+# Las alineaciones sirven para contrastar participación, pero no contienen estadísticas de tiros
+# Usamos df_stats para las estadísticas agregadas y evitamos multiplicar jugadores por sus alineaciones
 
 # Ahora vamos a unir toda la información en nuestra variable jugadores
 jugadores = pd.merge(
@@ -224,6 +243,32 @@ jugadores.loc[no_jugaron, columnas] = (
     jugadores.loc[no_jugaron, columnas].fillna(0)
 )
 
+# Revisamos jugadores con más goles que tiros, usando sus identificadores originales
+goles_sin_tiros = jugadores['goles'].gt(jugadores['tiros'])
+ids_goles_sin_tiros = jugadores.loc[goles_sin_tiros, 'player_id']
+revision_tiros = pd.merge(
+    jugadores.loc[goles_sin_tiros, ['player_id', 'nombre_jugador', 'seleccion_nacional', 'goles', 'tiros']],
+    df_stats[['player_id', 'shots_on_target', 'penalty_goals', 'own_goals']],
+    on='player_id', how='left'
+)
+print('Jugadores con goles superiores a sus tiros y estadísticas originales:')
+display(revision_tiros)
+
+# Contrastamos los goles y las alineaciones sin usar el nombre como clave
+print('Registros originales de gol de los jugadores con tiros inconsistentes:')
+display(df_register_jugadores.loc[
+    df_register_jugadores['player_id'].isin(ids_goles_sin_tiros)
+    & df_register_jugadores['event_type'].eq('Goal'),
+    ['event_id', 'match_id', 'player_id', 'team_id', 'minute']
+])
+print('Alineaciones originales de los jugadores con tiros inconsistentes:')
+display(df_lineups.loc[df_lineups['player_id'].isin(ids_goles_sin_tiros)])
+
+# Los tres casos actuales tienen un gol, cero tiros y ningún autogol ni gol de penalti
+# Los tiros a puerta están ausentes y las otras tablas no indican el total de tiros
+# Los registros de gol también pueden tener errores de atribución; no son una referencia definitiva
+# Conservamos los valores originales y dejamos señalada la inconsistencia, sin inventar tiros
+
 # Para quienes sí jugaron, los tiros ausentes son desconocidos, no cero
 # shots_on_target tampoco permite recuperarlos en los datos originales
 # Conservamos esos nulos; los goles no permiten deducir el total de tiros
@@ -233,6 +278,10 @@ print('Jugadores con participación y tiros desconocidos:', tiros_desconocidos.s
 # Los jugadores que no participaron no tienen una actuación que calificar
 # Conservamos su calificación ausente y los excluimos de ambas regresiones
 # No ponemos cero, porque significaría una actuación con rendimiento muy bajo
+# Esta es la interpretación del apartado de imputación para quienes no disputaron el torneo
+# Comprobamos que los jugadores sin partidos tampoco tengan minutos jugados
+if jugadores.loc[no_jugaron, 'minutos_jugados'].isna().any() or jugadores.loc[no_jugaron, 'minutos_jugados'].ne(0).any():
+    raise ValueError('Hay jugadores sin partidos con minutos ausentes o distintos de cero; revisar su participación')
 
 # Revisamos las calificaciones iguales a cero antes de entrenar la regresión
 # El rango permitido es de 0 a 10 y no hay evidencia de que estos ceros sean nulos
@@ -355,8 +404,19 @@ fuera_rango = jugadores['calificacion_media'].notna() & ~jugadores['calificacion
 if fuera_rango.any():
     raise ValueError('Hay calificaciones fuera del rango de 0 a 10; revisar las regresiones')
 
+# Comprobamos que las calificaciones ausentes sean únicamente de quienes no participaron
+sin_participacion = jugadores['partidos_jugados'].eq(0) & jugadores['minutos_jugados'].eq(0)
+calificaciones_ausentes = jugadores['calificacion_media'].isna()
+con_participacion = jugadores['partidos_jugados'].gt(0)
+print('Calificaciones ausentes de jugadores sin participación:', (calificaciones_ausentes & sin_participacion).sum())
+print('Calificaciones ausentes de jugadores con participación:', (calificaciones_ausentes & con_participacion).sum())
+if (calificaciones_ausentes & ~sin_participacion).any():
+    raise ValueError('Quedan calificaciones ausentes en jugadores que no cumplen la excepción de no participación')
+
 
 jugadores.head(10)
+
+
 
 
 
