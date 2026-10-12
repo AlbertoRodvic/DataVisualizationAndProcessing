@@ -382,6 +382,7 @@ for nombre, df in [('Jugadores', df_players), ('Registros', df_register),
 # Quitamos los duplicados
 df_players = df_players.drop_duplicates(subset=['player_id'])
 df_teams = df_teams.drop_duplicates(subset=['team_id'])
+df_register = df_register.drop_duplicates()
 
 # Aplicamos la correción para los jugadores "Mc"    
 nombres_correctos = df_stats.set_index('player_id')['player_name']
@@ -416,8 +417,6 @@ eventos = eventos[(eventos["minuto_evento"].isna())| ((eventos["minuto_evento"] 
 # Unificamos el valor inconsistente 'Review VAR' a 'VAR Review'
 eventos['tipo_evento'] = eventos['tipo_evento'].replace('Review VAR', 'VAR Review')
 
-# Eliminamos duplicados exactos
-eventos = eventos.drop_duplicates() 
 
 ####################################################
 # Vemos los tipos de eventos que hay en tipo_evento
@@ -429,6 +428,7 @@ eventos = eventos.sort_values(by=["index_partido"])
 for partido in eventos['index_partido'].unique():
     eventos.loc[eventos['index_partido'] == partido, 'minuto_evento'] = (eventos.loc[eventos['index_partido'] == partido, 'minuto_evento']
         .interpolate(method='linear')
+        .ffill()
         .bfill())
 
 # ponemos el índice correcto con su nombre
