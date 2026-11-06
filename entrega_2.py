@@ -16,13 +16,11 @@ jugadores = pd.read_excel("jugadoresWC2026.xlsx")
 columnas_numericas = [
     'valor_mercado', 'calificacion_media', 'partidos_jugados',
     'minutos_jugados', 'goles', 'asistencias',
-    'tarjetas_amarillas', 'tarjetas_rojas', 'goles_concedidos'
-]
+    'tarjetas_amarillas', 'tarjetas_rojas', 'goles_concedidos']
 
 for columna in columnas_numericas:
     jugadores[columna] = pd.to_numeric(
-        jugadores[columna], errors='coerce'
-    )
+        jugadores[columna], errors='coerce')
 
 # Unimos los eventos con sus partidos para saber la ronda y las selecciones
 datos = pd.merge(eventos, partidos[['index_partido', 'ronda', 'seleccion_local', 'seleccion_visitante']],on='index_partido',how='left')
@@ -36,8 +34,7 @@ st.header("Análisis 1: Ventanas de partidos")
 tab1, tab2, tab3 = st.tabs([
     "Eventos por partido",
     "Mapa de calor",
-    "Eventos por selección"
-])
+    "Eventos por selección"])
 
 
 # EJERCICIO 1: EVENTOS DE UN PARTIDO
@@ -45,23 +42,17 @@ with tab1:
     st.subheader("Eventos de un partido")
 
     # Creamos una etiqueta para identificar fácilmente cada partido
-    partidos['nombre_partido'] = (
-        partidos['seleccion_local'] + " vs " +
-        partidos['seleccion_visitante'] + " (" +
-        partidos['ronda'] + ")"
-    )
+    partidos['nombre_partido'] = (partidos['seleccion_local'] + " vs " + partidos['seleccion_visitante'] + " (" +
+        partidos['ronda'] + ")")
 
     # Permitimos escoger un partido
     partido_elegido = st.selectbox("Elige un partido", partidos['nombre_partido'])
 
     # Buscamos el índice del partido seleccionado
-    indice = partidos.loc[
-        partidos['nombre_partido'] == partido_elegido,
-        'index_partido'].iloc[0]
+    indice = partidos.loc[partidos['nombre_partido'] == partido_elegido,'index_partido'].iloc[0]
 
     # Nos quedamos sólo con los eventos del partido que se ha seleccionado
-    eventos_partido = datos[
-        datos['index_partido'] == indice].copy()
+    eventos_partido = datos[datos['index_partido'] == indice].copy()
 
     # Ordenamos los eventos por minuto
     eventos_partido = eventos_partido.sort_values('minuto_evento')
@@ -153,33 +144,23 @@ with tab2:
         st.info("No hay eventos para los filtros seleccionados.")
 
     # Calculamos los goles en las distintas partes del partido
-    goles = eventos_filtrados[
-        eventos_filtrados['tipo_evento'] == 'Goal']
+    goles = eventos_filtrados[eventos_filtrados['tipo_evento'] == 'Goal']
 
-    primera_parte = goles[
-        goles['minuto_evento'] <= 45].shape[0]
+    primera_parte = goles[goles['minuto_evento'] <= 45].shape[0]
 
-    segunda_parte = goles[
-        (goles['minuto_evento'] > 45) &
-        (goles['minuto_evento'] <= 90)].shape[0]
+    segunda_parte = goles[(goles['minuto_evento'] > 45) & (goles['minuto_evento'] <= 90)].shape[0]
 
-    tiempo_adicional = goles[
-        goles['minuto_evento'] > 90].shape[0]
+    tiempo_adicional = goles[ goles['minuto_evento'] > 90].shape[0]
 
     st.write("Goles entre los minutos 0 y 45:", primera_parte)
     st.write("Goles entre los minutos 46 y 90:", segunda_parte)
     st.write("Goles después del minuto 90:", tiempo_adicional)
 
     # Obtenemos el intervalo con mayor número de goles
-    goles_intervalo = goles.groupby(
-        'intervalo', observed=False
-    ).size()
+    goles_intervalo = goles.groupby('intervalo', observed=False).size()
 
     if len(goles) > 0:
-        st.write(
-            "Intervalo con más goles:",
-            goles_intervalo.idxmax()
-        )
+        st.write("Intervalo con más goles:", goles_intervalo.idxmax())
 
 
 
@@ -192,14 +173,12 @@ with tab3:
         pd.concat([
             partidos['seleccion_local'],
             partidos['seleccion_visitante']
-        ]).dropna().unique()
-    )
+        ]).dropna().unique())
 
     # Permitimos seleccionar una selección
     seleccion = st.selectbox(
         "Elige una selección",
-        selecciones
-    )
+        selecciones)
 
     # Buscamos todos los partidos disputados por esa selección
     partidos_seleccion = partidos[
@@ -215,19 +194,13 @@ with tab3:
     # Distinguimos los eventos de la selección elegida de los otros, para ver qué es a favor y qué en contra
     eventos_seleccion['sentido'] = 'En contra'
 
-    eventos_seleccion.loc[
-        eventos_seleccion['seleccion_evento'] == seleccion,
-        'sentido'
-    ] = 'A favor'
+    eventos_seleccion.loc[eventos_seleccion['seleccion_evento'] == seleccion,'sentido'] = 'A favor'
 
     # Contamos los eventos de cada tipo y sentido
-    resumen = eventos_seleccion.groupby(
-        ['tipo_evento', 'sentido']
-    ).size().reset_index(name='cantidad')
+    resumen = eventos_seleccion.groupby(['tipo_evento', 'sentido']).size().reset_index(name='cantidad')
 
     # Creamos una etiqueta que indique el tipo y el sentido
-    resumen['evento'] = (
-        resumen['tipo_evento'] + ' - ' + resumen['sentido'])
+    resumen['evento'] = (resumen['tipo_evento'] + ' - ' + resumen['sentido'])
 
     # Construimos el gráfico circular
     if not resumen.empty:
@@ -237,9 +210,15 @@ with tab3:
             values='cantidad',
             color='sentido',
             color_discrete_map={
-                'A favor': 'green',
-                'En contra': 'red'
-            },
+            'Goal - A favor': '#2ca02c' # Verde oscuro
+            'Assist - A favor': '#98df8a' # Verde claro
+            'Yellow Card - A favor': '#bcbd22',# Verde lima / Amarillo verdoso
+            'VAR Review - A favor': '#17becf', # Azul claro
+            'Goal - En contra': '#d62728' # Rojo oscuro
+            'Assist - En contra': '#ff9896', # Rojo claro / Rosa
+            'Yellow Card - En contra': '#ff7f0e', # Naranja
+            'Red Card - En contra': '#9467bd' # Púrpura
+            }
             title="Eventos de " + seleccion,
             hover_data=['tipo_evento', 'sentido', 'cantidad']
         )
@@ -259,8 +238,7 @@ st.header("Análisis 2: Rendimiento de jugadores clave")
 tab4, tab5, tab6 = st.tabs([
     "Valor de Mercado vs Calificación Media",
     "Top 15 jugadores",
-    "Minutos Jugados - Calificación Media - Valor de Mercado"
-])
+    "Minutos Jugados - Calificación Media - Valor de Mercado"])
 
 
 
@@ -426,15 +404,9 @@ with tab6:
     st.subheader("Minutos jugados, calificación y valor de mercado")
 
     # Creamos los filtros por selección y posición
-    seleccion = st.selectbox(
-        "Selecciona una selección",
-        ['Todas'] + sorted(jugadores['seleccion_nacional'].dropna().unique()),
-        key='seleccion6')
+    seleccion = st.selectbox("Selecciona una selección",['Todas'] + sorted(jugadores['seleccion_nacional'].dropna().unique()), key='seleccion6')
 
-    posicion = st.selectbox(
-        "Selecciona una posición",
-        ['Todas'] + sorted(jugadores['posicion'].dropna().unique()),
-        key='posicion6')
+    posicion = st.selectbox("Selecciona una posición", ['Todas'] + sorted(jugadores['posicion'].dropna().unique()), key='posicion6')
 
     # Nos quedamos con los jugadores que hayan disputado minutos
     burbujas = jugadores[jugadores['minutos_jugados'] > 0].copy()
@@ -479,27 +451,15 @@ with tab6:
     else:
         st.info("No hay jugadores con los filtros seleccionados.")
 
-
-
-
-
 # ANALISIS 3: IMPACTO ARBITRAL
 st.header("Análisis 3: Impacto arbitral")
 
 # Unimos los eventos con la información de sus partidos
-datos_arbitros = pd.merge(
-    eventos,
-    partidos[['index_partido', 'ronda', 'arbitro_partido',
-              'seleccion_local', 'seleccion_visitante']],
-    on='index_partido',
-    how='left'
-)
+datos_arbitros = pd.merge(eventos, partidos[['index_partido', 'ronda', 'arbitro_partido',
+              'seleccion_local', 'seleccion_visitante']], on='index_partido',how='left')
 
 # Creamos las dos pestañas del análisis
-tab7, tab8 = st.tabs([
-    "Tarjetas por ronda",
-    "Índice de intervención arbitral"
-])
+tab7, tab8 = st.tabs(["Tarjetas por ronda","Índice de intervención arbitral"])
 
 
 
@@ -508,14 +468,10 @@ with tab7:
     st.subheader("Número de tarjetas por partido y ronda")
 
     # Nos quedamos únicamente con las tarjetas amarillas y rojas
-    tarjetas = datos_arbitros[
-        datos_arbitros['tipo_evento'].isin(['Yellow Card', 'Red Card'])
-    ].copy()
+    tarjetas = datos_arbitros[datos_arbitros['tipo_evento'].isin(['Yellow Card', 'Red Card'])].copy()
 
     # Contamos las tarjetas de cada partido
-    tarjetas_partido = tarjetas.groupby(
-        'index_partido'
-    ).size().reset_index(name='numero_tarjetas')
+    tarjetas_partido = tarjetas.groupby('index_partido').size().reset_index(name='numero_tarjetas')
 
     # Unimos el resultado con los partidos para conocer su ronda
     resumen_tarjetas = pd.merge(
@@ -527,15 +483,10 @@ with tab7:
     )
 
     # Los partidos sin tarjetas tienen un total de cero
-    resumen_tarjetas['numero_tarjetas'] = (
-        resumen_tarjetas['numero_tarjetas'].fillna(0)
-    )
+    resumen_tarjetas['numero_tarjetas'] = (resumen_tarjetas['numero_tarjetas'].fillna(0))
 
     # Creamos una etiqueta para identificar cada partido
-    resumen_tarjetas['partido'] = (
-        resumen_tarjetas['seleccion_local'] + " vs " +
-        resumen_tarjetas['seleccion_visitante']
-    )
+    resumen_tarjetas['partido'] = (resumen_tarjetas['seleccion_local'] + " vs " + resumen_tarjetas['seleccion_visitante'])
 
     # Creamos el diagrama de caja
     fig7 = px.box(
@@ -571,14 +522,10 @@ with tab8:
 
     # Asignamos los puntos correspondientes a cada evento
     # Los eventos no incluidos en el índice reciben cero puntos
-    datos_arbitros['puntos'] = (
-        datos_arbitros['tipo_evento'].map(puntos_eventos).fillna(0)
-    )
+    datos_arbitros['puntos'] = (datos_arbitros['tipo_evento'].map(puntos_eventos).fillna(0))
 
     # Sumamos los puntos de todos los eventos de cada partido
-    indice_partido = datos_arbitros.groupby(
-        'index_partido'
-    )['puntos'].sum().reset_index(name='indice_intervencion')
+    indice_partido = datos_arbitros.groupby('index_partido')['puntos'].sum().reset_index(name='indice_intervencion')
 
     # Unimos el índice con los datos de todos los partidos
     indice_partido = pd.merge(
@@ -589,22 +536,13 @@ with tab8:
         how='left'
     )
 
-    indice_partido['indice_intervencion'] = (
-        indice_partido['indice_intervencion'].fillna(0)
-    )
+    indice_partido['indice_intervencion'] = (indice_partido['indice_intervencion'].fillna(0))
 
     # Creamos una etiqueta para identificar cada partido
-    indice_partido['partido'] = (
-        indice_partido['seleccion_local'] + " vs " +
-        indice_partido['seleccion_visitante']
-    )
+    indice_partido['partido'] = (indice_partido['seleccion_local'] + " vs " + indice_partido['seleccion_visitante'])
 
     # Permitimos filtrar por ronda y selección
-    ronda = st.selectbox(
-        "Selecciona una ronda",
-        ['Todas'] + sorted(indice_partido['ronda'].dropna().unique()),
-        key='ronda8'
-    )
+    ronda = st.selectbox("Selecciona una ronda", ['Todas'] + sorted(indice_partido['ronda'].dropna().unique()), key='ronda8')
 
     seleccion = st.selectbox(
         "Selecciona una selección",
@@ -621,32 +559,22 @@ with tab8:
     indice_filtrado = indice_partido.copy()
 
     if ronda != 'Todas':
-        indice_filtrado = indice_filtrado[
-            indice_filtrado['ronda'] == ronda
-        ]
+        indice_filtrado = indice_filtrado[indice_filtrado['ronda'] == ronda]
 
     if seleccion != 'Todas':
-        indice_filtrado = indice_filtrado[
-            (indice_filtrado['seleccion_local'] == seleccion) |
-            (indice_filtrado['seleccion_visitante'] == seleccion)
-        ]
+        indice_filtrado = indice_filtrado[(indice_filtrado['seleccion_local'] == seleccion) | (indice_filtrado['seleccion_visitante'] == seleccion)]
 
     if not indice_filtrado.empty:
 
         # Calculamos la media del índice para cada árbitro
-        medias_arbitros = indice_filtrado.groupby(
-            'arbitro_partido'
-        )['indice_intervencion'].mean().reset_index()
+        medias_arbitros = indice_filtrado.groupby('arbitro_partido')['indice_intervencion'].mean().reset_index()
 
         # Identificamos los puntos individuales y las medias
         indice_filtrado['tipo'] = 'Partido'
         medias_arbitros['tipo'] = 'Media'
 
         # Unimos ambas tablas para representarlas en el mismo gráfico
-        grafico_arbitros = pd.concat(
-            [indice_filtrado, medias_arbitros],
-            ignore_index=True
-        )
+        grafico_arbitros = pd.concat([indice_filtrado, medias_arbitros],ignore_index=True)
 
         # Representamos los partidos y la media de cada árbitro
         fig8 = px.scatter(
@@ -661,29 +589,20 @@ with tab8:
                 'arbitro_partido': 'Árbitro',
                 'tipo': 'Dato'
             },
-            title="Índice de intervención por árbitro"
-        )
+            title="Índice de intervención por árbitro")
 
         st.plotly_chart(fig8, use_container_width=True)
 
         # Ordenamos las medias de menor a mayor intervención
-        medias_arbitros = medias_arbitros.sort_values(
-            'indice_intervencion'
-        )
+        medias_arbitros = medias_arbitros.sort_values('indice_intervencion')
 
         st.write("Media del índice de intervención por árbitro:")
         st.dataframe(medias_arbitros)
 
         # Identificamos los árbitros con menor y mayor índice medio
-        st.write(
-            "Árbitro con menor índice medio:",
-            medias_arbitros.iloc[0]['arbitro_partido']
-        )
+        st.write("Árbitro con menor índice medio:", medias_arbitros.iloc[0]['arbitro_partido'])
 
-        st.write(
-            "Árbitro con mayor índice medio:",
-            medias_arbitros.iloc[-1]['arbitro_partido']
-        )
+        st.write("Árbitro con mayor índice medio:", medias_arbitros.iloc[-1]['arbitro_partido'])
 
     else:
         st.info("No hay partidos con los filtros seleccionados.")
