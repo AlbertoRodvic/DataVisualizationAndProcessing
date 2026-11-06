@@ -210,11 +210,11 @@ with tab3:
             values='cantidad',
             color='sentido',
             color_discrete_map={
-            'Goal - A favor': '#2ca02c' # Verde oscuro
-            'Assist - A favor': '#98df8a' # Verde claro
+            'Goal - A favor': '#2ca02c', # Verde oscuro
+            'Assist - A favor': '#98df8a', # Verde claro
             'Yellow Card - A favor': '#bcbd22',# Verde lima / Amarillo verdoso
             'VAR Review - A favor': '#17becf', # Azul claro
-            'Goal - En contra': '#d62728' # Rojo oscuro
+            'Goal - En contra': '#d62728', # Rojo oscuro
             'Assist - En contra': '#ff9896', # Rojo claro / Rosa
             'Yellow Card - En contra': '#ff7f0e', # Naranja
             'Red Card - En contra': '#9467bd' # Púrpura
