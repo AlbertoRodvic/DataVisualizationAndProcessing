@@ -235,10 +235,18 @@ with tab3:
             resumen,
             names='evento',
             values='cantidad',
-            color='sentido',
+            color='evento',
             color_discrete_map={
-                'A favor': 'green',
-                'En contra': 'red'
+                'Goal - A favor': '#14532d',
+                'Assist - A favor': '#4ade80',
+                'Yellow Card - A favor': '#bbf7d0',
+                'Red Card - A favor': '#15803d',
+                'VAR Review - A favor': '#60a5fa',
+                'Goal - En contra': '#7f1d1d',
+                'Assist - En contra': '#f87171',
+                'Yellow Card - En contra': '#fecaca',
+                'Red Card - En contra': '#b91c1c',
+                'VAR Review - En contra': '#60a5fa'
             },
             title="Eventos de " + seleccion,
             hover_data=['tipo_evento', 'sentido', 'cantidad']
