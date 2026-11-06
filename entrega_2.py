@@ -71,10 +71,8 @@ with tab1:
             'minuto_evento': 'Minuto del partido',
             'cantidad': 'Número de eventos',
             'tipo_evento': 'Tipo de evento',
-            'nombre_jugador': 'Jugador'
-        },
-        title=partido_elegido
-    )
+            'nombre_jugador': 'Jugador'},
+        title=partido_elegido)
 
     fig1.update_layout(barmode='stack')
     st.plotly_chart(fig1, use_container_width=True)
@@ -99,8 +97,7 @@ with tab2:
     # Filtramos los datos utilizando los tipos de eventos y rondas seleccionadas
     eventos_filtrados = datos[
         datos['tipo_evento'].isin(tipos) &
-        datos['ronda'].isin(rondas)
-    ].copy()
+        datos['ronda'].isin(rondas)].copy()
 
     # Dividimos el partido en intervalos de 15 minutos y creamos etiquetas para luego cuando pintemos
     limites = list(range(0, 136, 15))
@@ -134,10 +131,8 @@ with tab2:
             labels={
                 'x': 'Minutos',
                 'y': 'Tipo de evento',
-                'color': 'Número de eventos'
-            },
-            title="Distribución de eventos por intervalo"
-        )
+                'color': 'Número de eventos'},
+            title="Distribución de eventos por intervalo")
 
         st.plotly_chart(fig2, use_container_width=True)
     else:
@@ -176,9 +171,7 @@ with tab3:
         ]).dropna().unique())
 
     # Permitimos seleccionar una selección
-    seleccion = st.selectbox(
-        "Elige una selección",
-        selecciones)
+    seleccion = st.selectbox("Elige una selección",selecciones)
 
     # Buscamos todos los partidos disputados por esa selección
     partidos_seleccion = partidos[
@@ -208,17 +201,19 @@ with tab3:
             resumen,
             names='evento',
             values='cantidad',
-            color='sentido',
+            color='evento',
             color_discrete_map={
-            'Goal - A favor': '#2ca02c', # Verde oscuro
-            'Assist - A favor': '#98df8a', # Verde claro
-            'Yellow Card - A favor': '#bcbd22',# Verde lima / Amarillo verdoso
-            'VAR Review - A favor': '#17becf', # Azul claro
-            'Goal - En contra': '#d62728', # Rojo oscuro
-            'Assist - En contra': '#ff9896', # Rojo claro / Rosa
-            'Yellow Card - En contra': '#ff7f0e', # Naranja
-            'Red Card - En contra': '#9467bd' # Púrpura
-            }
+                'Goal - A favor': '#14532d',
+                'Assist - A favor': '#4ade80',
+                'Yellow Card - A favor': '#bbf7d0',
+                'Red Card - A favor': '#15803d',
+                'VAR Review - A favor': '#60a5fa',
+                'Goal - En contra': '#7f1d1d',
+                'Assist - En contra': '#f87171',
+                'Yellow Card - En contra': '#fecaca',
+                'Red Card - En contra': '#b91c1c',
+                'VAR Review - En contra': '#60a5fa'
+            },
             title="Eventos de " + seleccion,
             hover_data=['tipo_evento', 'sentido', 'cantidad']
         )
