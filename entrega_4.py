@@ -332,6 +332,120 @@ una cache para evitar repetir consultas y una pausa de 1.2 segundos
 entre peticiones.
 '''
 
+# Cargamos los datos de los estadios y los convertimos a Excel
+venues = pd.read_csv("worldcup_venues.csv", sep=";")
+venues.to_excel("worldcup_venues.xlsx", index=False)
+
+venues = pd.read_excel("worldcup_venues.xlsx")
+estadios = venues[["stadium_name", "city", "country"]].copy()
+
+# Eliminamos los valores nulos y los estadios repetidos
+estadios = estadios.dropna(subset=["stadium_name"])
+estadios = estadios.drop_duplicates(subset=["stadium_name"])
+estadios = estadios.rename(columns={"stadium_name": "estadio", "city": "ciudad", "country": "pais"})
+estadios = estadios.reset_index(drop=True)
+
+# Creamos una cache para evitar repetir consultas
+archivo_cache = Path("cache_estadios.json")
+headers = {"User-Agent": "ProyectoUniversitarioMundial2026/1.0"}
+
+# Recuperamos (si hay) las coordenadas
+if archivo_cache.exists():
+    cache = json.loads(archivo_cache.read_text())
+else:
+    cache = {}
+
+# Inicializamos las coordenadas
+estadios["latitud"] = float("nan")
+estadios["longitud"] = float("nan")
+
+# Nombres alternativos de los estadios de México y Canadá
+nombres_alternativos = {
+    "vancouver": ["BC Place"],
+    "mexico city": ["Estadio Azteca", "Estadio Banorte"],
+    "ciudad de méxico": ["Estadio Azteca", "Estadio Banorte"],
+    "ciudad de mexico": ["Estadio Azteca", "Estadio Banorte"],
+    "guadalajara": ["Estadio Akron"],
+    "toronto": ["BMO Field"],     
+    "zapopan": ["Estadio Akron"],
+    "monterrey": ["Estadio BBVA"],
+    "guadalupe": ["Estadio BBVA"]}
+
+codigos_paises = {
+    "usa": "us",
+    "united states": "us",
+    "united states of america": "us",
+    "estados unidos": "us",
+    "can": "ca",
+    "canada": "ca",
+    "canadá": "ca",
+    "mex": "mx",
+    "mexico": "mx",
+    "méxico": "mx"}
+
+# Buscamos las coordenadas de cada estadio
+for i, fila in estadios.iterrows():
+
+    nombre = fila["estadio"]
+    ciudad = fila["ciudad"]
+    pais = fila["pais"]
+
+    codigo = codigos_paises[pais.upper()]
+
+    nombres = [nombre.split("(")[0].strip()]
+
+    # Añadimos el nombre alternativo entre parentesis
+    if "(" in nombre:
+        nombres.append(nombre.split("(")[1].split(")")[0].strip())
+
+    # Añadimos los nombres alternativos del diccionario
+    nombres = nombres_alternativos.get(ciudad, []) + nombres
+
+    # Eliminamos nombres repetidos
+    nombres = list(dict.fromkeys(nombres))
+
+    for nombre in nombres:
+
+        parametros = {
+            "q": nombre,
+            "countrycodes": codigo,
+            "format": "jsonv2",
+            "limit": 10
+        }
+
+        consulta = json.dumps(parametros, sort_keys=True)
+
+        # Realizamos la consulta si no esta guardada
+        if consulta not in cache:
+
+            respuesta = requests.get(
+                OPENSTREETMAP,
+                params=parametros,
+                headers=headers,
+                timeout=10
+            )
+
+            respuesta.raise_for_status()
+            cache[consulta] = respuesta.json()
+
+            archivo_cache.write_text(json.dumps(cache))
+            time.sleep(1.2)
+
+        datos = cache[consulta]
+
+        # Seleccionamos los resultados correspondientes a estadios
+        candidatos = [
+            dato for dato in datos
+            if dato.get("type") == "stadium"
+            or dato.get("addresstype") == "stadium"]
+
+        if len(candidatos) > 0:
+
+            estadios.loc[i, "latitud"] = float(candidatos[0]["lat"])
+            estadios.loc[i, "longitud"] = float(candidatos[0]["lon"])
+
+            break
+
 
 if __name__ == "__main__":
     # Ejecutar: python entrega_4.py. Introducir la clave cuando se solicite.
