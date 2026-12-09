@@ -31,6 +31,12 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import requests
 
+from pathlib import Path
+import streamlit as st
+import plotly.express as px
+
+OPENSTREETMAP = "https://nominatim.openstreetmap.org/search"
+
 
 EXCEL = "jugadoresWC2026.xlsx"
 CACHE = "respuestas_api.json"
@@ -298,7 +304,33 @@ def graficar_nacimientos(jugadores):
     print("La distribucion describe los jugadores con fecha conocida; los datos ausentes pueden sesgarla.")
     print("Una concentracion al principio del ano es compatible con la hipotesis, pero no demuestra causalidad.")
     return figura
-    
+
+############################################################### a partir de aquí Sara
+'''
+PUNTO 5. Analisis de la API de OpenStreetMap
+
+Documentacion:
+https://wiki.openstreetmap.org/wiki/API_v0.6
+https://nominatim.org/release-docs/latest/api/Search/
+
+Para obtener las coordenadas de los estadios utilizamos Nominatim,
+el servicio de geocodificacion de OpenStreetMap.
+
+No requiere usuario ni API key. Las consultas se realizan mediante
+peticiones GET utilizando los siguientes parametros:
+
+- q: nombre del estadio que queremos buscar.
+- countrycodes: codigo del pais en el que se encuentra.
+- format: formato de la respuesta (JSON).
+- limit: numero maximo de resultados.
+
+De la respuesta obtenemos los campos lat y lon, correspondientes
+a la latitud y longitud del estadio.
+
+Utilizamos una cabecera User-Agent para identificar la aplicacion,
+una cache para evitar repetir consultas y una pausa de 1.2 segundos
+entre peticiones.
+'''
 
 
 if __name__ == "__main__":
