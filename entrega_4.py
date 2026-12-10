@@ -446,6 +446,46 @@ for i, fila in estadios.iterrows():
 
             break
 
+# Apartado 7
+
+# Cargamos los datos de los partidos
+partidos = pd.read_excel("partidosWC26.xlsx")
+st.title("Estadios del Mundial 2026")
+
+# Creamos el desplegabñe para poder seleccionar la ronda
+rondas = ["Todas"] + partidos["ronda"].dropna().unique().tolist()
+
+ronda = st.selectbox("Selecciona una ronda", rondas)
+
+# Filtramos los partidos segun la ronda seleccionada en el desplegable
+if ronda != "Todas":
+    partidos = partidos[partidos["ronda"] == ronda].copy()
+
+# Calculamos los goles totales de cada partido
+partidos["goles"] = (partidos["marcador_local"] + partidos["marcador_visitante"])
+
+# Agrupamos los partidos por estadio
+resumen = partidos.groupby("estadio").agg(num_partidos=("estadio", "count"),num_goles=("goles", "sum")).reset_index()
+
+# Unimos las coordenadas con las estadisticas de cada estadio
+datos_mapa = estadios.merge(resumen, on="estadio", how="inner")
+
+# Creamos el mapa interactivo
+fig = px.scatter_geo(
+    datos_mapa,
+    lat="latitud",
+    lon="longitud",
+    hover_name="estadio",
+    size="num_partidos",
+    color="num_goles",
+    hover_data=["ciudad", "pais", "num_partidos", "num_goles"],
+    scope="north america",
+    size_max=45,
+    color_continuous_scale="Viridis",
+    title="Distribucion de partidos y goles por estadio")
+
+# Mostramos el mapa en Streamlit
+st.plotly_chart(fig, use_container_width=True)
 
 if __name__ == "__main__":
     # Ejecutar: python entrega_4.py. Introducir la clave cuando se solicite.
