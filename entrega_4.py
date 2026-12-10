@@ -1,63 +1,62 @@
-'''
-PUNTO 2. Analisis de las APIs (enunciado actualizado)
-Documentacion: https://www.api-football.com/documentation-v3
-https://www.football-data.org/documentation/quickstart
-https://docs.football-data.org/general/v4/team.html
-https://docs.football-data.org/general/v4/policies.html
-https://docs.football-data.org/general/v4/lookup_tables.html#_response_headers
-Football-data.org usa https://api.football-data.org/v4 y la cabecera X-Auth-Token.
-Su token es distinto de la clave de API-FOOTBALL. El plan gratuito incluye
-el Mundial y las cinco grandes ligas, con diez llamadas por minuto.
-Las pausas se ajustan a X-RequestCounter-Reset (segundos hasta el reinicio) y
-x-requests-available-minute (peticiones restantes, observado en la API).
-Tambien se admite X-RequestsAvailable, el nombre indicado en la documentacion.
-Ante un 429 se respeta Retry-After, tanto en segundos como en fecha HTTP.
-Si no llegan cabeceras utilizables, se mantiene una pausa conservadora de 6,2 s.
-/competitions/WC/teams?season=2026 obtiene las selecciones; /teams/{id}
-devuelve su squad, con id, name, nationality y dateOfBirth de los jugadores.
-/competitions/{codigo}/teams?season=2025 identifica los clubes de cada liga
-en 2025/26, la temporada anterior al Mundial. Codigos: PD, PL, BL1, SA y FL1.
-Si una lista no incluye squad, se consulta /teams/{id}, una vez por equipo.
-Asi se descargan plantillas completas en lugar de consultar persona a persona.
-Las plantillas de /teams/{id} son actuales: sirven para identificar personas
-y fechas inmutables, pero no prueban su club en junio de 2026. Para asignar la
-liga se cruza el club del Excel con el catalogo de clubes de la temporada elegida.
-El censo del nuevo punto 3 se obtiene de las selecciones de WC, temporada 2026:
-ya no es obligatorio partir del Excel. Se cruzan los ID de sus jugadores con
-los de las cinco ligas, evitando depender de nombres completos o abreviados.
-Si las cinco listas estan completas, quien no aparece pertenece a otras ligas
-segun las plantillas consultadas. Con listas incompletas no se supone esto.
-El Excel se conserva como apoyo para los partidos disputados; los casos que
-no se pueden cruzar se indican como desconocidos, no como cero partidos.
-Las respuestas de football-data se reutilizan solo en memoria; no se guardan.
-Si una temporada no esta autorizada, se informa; no se sustituye por otra.
-Los puntos 3 y 4 usan el censo de la API si se facilita su token. Se distingue entre
-convocados y jugadores con partidos_jugados > 0. La comparacion historica usa
-convocados, pues los denominadores dados son jugadores totales: 736 y 831.
-Los datos de 2018 (385/736) y 2022 (417/831) son los del enunciado.
+# PUNTO 2. Analisis de las APIs (enunciado actualizado)
+# Documentacion: https://www.api-football.com/documentation-v3
+# https://www.football-data.org/documentation/quickstart
+# https://docs.football-data.org/general/v4/team.html
+# https://docs.football-data.org/general/v4/policies.html
+# https://docs.football-data.org/general/v4/lookup_tables.html#_response_headers
+# Football-data.org usa https://api.football-data.org/v4 y la cabecera X-Auth-Token.
+# Su token es distinto de la clave de API-FOOTBALL. El plan gratuito incluye
+# el Mundial y las cinco grandes ligas, con diez llamadas por minuto.
+# Las pausas se ajustan a X-RequestCounter-Reset (segundos hasta el reinicio) y
+# x-requests-available-minute (peticiones restantes, observado en la API).
+# Tambien se admite X-RequestsAvailable, el nombre indicado en la documentacion.
+# Ante un 429 se respeta Retry-After, tanto en segundos como en fecha HTTP.
+# Si no llegan cabeceras utilizables, se mantiene una pausa conservadora de 6,2 s.
+# /competitions/WC/teams?season=2026 obtiene las selecciones; /teams/{id}
+# devuelve su squad, con id, name, nationality y dateOfBirth de los jugadores.
+# /competitions/{codigo}/teams?season=2025 identifica los clubes de cada liga
+# en 2025/26, la temporada anterior al Mundial. Codigos: PD, PL, BL1, SA y FL1.
+# Si una lista no incluye squad, se consulta /teams/{id}, una vez por equipo.
+# Asi se descargan plantillas completas en lugar de consultar persona a persona.
+# Las plantillas de /teams/{id} son actuales: sirven para identificar personas
+# y fechas inmutables, pero no prueban su club en junio de 2026. Para asignar la
+# liga se cruza el club del Excel con el catalogo de clubes de la temporada elegida.
+# El censo del nuevo punto 3 se obtiene de las selecciones de WC, temporada 2026:
+# ya no es obligatorio partir del Excel. Se cruzan los ID de sus jugadores con
+# los de las cinco ligas, evitando depender de nombres completos o abreviados.
+# Si las cinco listas estan completas, quien no aparece pertenece a otras ligas
+# segun las plantillas consultadas. Con listas incompletas no se supone esto.
+# El Excel se conserva como apoyo para los partidos disputados; los casos que
+# no se pueden cruzar se indican como desconocidos, no como cero partidos.
+# Las respuestas de football-data se reutilizan solo en memoria; no se guardan.
+# Si una temporada no esta autorizada, se informa; no se sustituye por otra.
+# Los puntos 3 y 4 usan el censo de la API si se facilita su token. Se distingue entre
+# convocados y jugadores con partidos_jugados > 0. La comparacion historica usa
+# convocados, pues los denominadores dados son jugadores totales: 736 y 831.
+# Los datos de 2018 (385/736) y 2022 (417/831) son los del enunciado.
 
-API-FOOTBALL se conserva como alternativa y para aprovechar la cache anterior.
-La API devuelve JSON y requiere la cabecera x-apisports-key en cada consulta.
-Su URL base es https://v3.football.api-sports.io.
-/players/profiles?search=apellido&page=n devuelve hasta 250 perfiles por pagina
-y no requiere temporada. Incluye player.birth.date (YYYY-MM-DD),
-player.height (cm) y player.weight (kg). search exige al menos cuatro caracteres.
-Se recorre paging.total para recuperar todos los resultados de cada apellido.
-Primero se aprovechan los perfiles ya guardados y solo se buscan pendientes.
-Una busqueda sirve para todos los jugadores con ese apellido, no solo uno.
-La cache anterior de /players y /teams sigue utilizandose para los cruces,
-pero ya no se descargan plantillas completas ni se consulta por temporada.
-Los nombres pueden estar abreviados: se contrastan nombre y nacionalidad o
-seleccion. Las coincidencias ambiguas no se asignan automaticamente.
-El plan gratuito ofrece 100 llamadas diarias y las primeras tres paginas de
-/players. En diciembre de 2026 permite temporadas 2022-2024, pero no 2026.
-La busqueda de perfiles evita depender de esas temporadas y mantiene el Excel de 2026.
-Altura y peso corresponden al perfil publicado, no a una medicion en 2026.
-/status y las cabeceras de respuesta permiten controlar la cuota disponible.
-Un HTTP 200 puede contener errors; null o falta de coincidencia se indican
-como datos ausentes. Se guardan respuestas para reanudar sin repetir llamadas.
-No se deduce la fecha de nacimiento a partir de la edad ni se imputan medidas.
-'''
+# API-FOOTBALL se conserva como alternativa y para aprovechar la cache anterior.
+# La API devuelve JSON y requiere la cabecera x-apisports-key en cada consulta.
+# Su URL base es https://v3.football.api-sports.io.
+# /players/profiles?search=apellido&page=n devuelve hasta 250 perfiles por pagina
+# y no requiere temporada. Incluye player.birth.date (YYYY-MM-DD),
+# player.height (cm) y player.weight (kg). search exige al menos cuatro caracteres.
+# Se recorre paging.total para recuperar todos los resultados de cada apellido.
+# Primero se aprovechan los perfiles ya guardados y solo se buscan pendientes.
+# Una busqueda sirve para todos los jugadores con ese apellido, no solo uno.
+# La cache anterior de /players y /teams sigue utilizandose para los cruces,
+# pero ya no se descargan plantillas completas ni se consulta por temporada.
+# Los nombres pueden estar abreviados: se contrastan nombre y nacionalidad o
+# seleccion. Las coincidencias ambiguas no se asignan automaticamente.
+# El plan gratuito ofrece 100 llamadas diarias y las primeras tres paginas de
+# /players. En diciembre de 2026 permite temporadas 2022-2024, pero no 2026.
+# La busqueda de perfiles evita depender de esas temporadas y mantiene el Excel de 2026.
+# Altura y peso corresponden al perfil publicado, no a una medicion en 2026.
+# /status y las cabeceras de respuesta permiten controlar la cuota disponible.
+# Un HTTP 200 puede contener errors; null o falta de coincidencia se indican
+# como datos ausentes. Se guardan respuestas para reanudar sin repetir llamadas.
+# No se deduce la fecha de nacimiento a partir de la edad ni se imputan medidas.
+# '''
 
 import json
 import re
@@ -71,6 +70,7 @@ import requests
 from pathlib import Path
 import streamlit as st
 import plotly.express as px
+st.set_page_config(page_title="Mundial 2026 - Estadios",page_icon="⚽",layout="wide")
 
 OPENSTREETMAP = "https://nominatim.openstreetmap.org/search"
 
@@ -720,31 +720,30 @@ def analizar_ligas(jugadores, plantillas):
         figura_selecciones.tight_layout()
     return resumen, por_seleccion, historico
 
-'''
-PUNTO 5. Analisis de la API de OpenStreetMap
+# PUNTO 5. Analisis de la API de OpenStreetMap
 
-Documentacion:
-https://wiki.openstreetmap.org/wiki/API_v0.6
-https://nominatim.org/release-docs/latest/api/Search/
+# Documentacion:
+# https://wiki.openstreetmap.org/wiki/API_v0.6
+# https://nominatim.org/release-docs/latest/api/Search/
 
-Para obtener las coordenadas de los estadios utilizamos Nominatim,
-el servicio de geocodificacion de OpenStreetMap.
+# Para obtener las coordenadas de los estadios utilizamos Nominatim,
+# el servicio de geocodificacion de OpenStreetMap.
 
-No requiere usuario ni API key. Las consultas se realizan mediante
-peticiones GET utilizando los siguientes parametros:
+# No requiere usuario ni API key. Las consultas se realizan mediante
+# peticiones GET utilizando los siguientes parametros:
 
-- q: nombre del estadio que queremos buscar.
-- countrycodes: codigo del pais en el que se encuentra.
-- format: formato de la respuesta (JSON).
-- limit: numero maximo de resultados.
+# - q: nombre del estadio que queremos buscar.
+# - countrycodes: codigo del pais en el que se encuentra.
+# - format: formato de la respuesta (JSON).
+# - limit: numero maximo de resultados.
 
-De la respuesta obtenemos los campos lat y lon, correspondientes
-a la latitud y longitud del estadio.
+# De la respuesta obtenemos los campos lat y lon, correspondientes
+# a la latitud y longitud del estadio.
 
-Utilizamos una cabecera User-Agent para identificar la aplicacion,
-una cache para evitar repetir consultas y una pausa de 1.2 segundos
-entre peticiones.
-'''
+# Utilizamos una cabecera User-Agent para identificar la aplicacion,
+# una cache para evitar repetir consultas y una pausa de 1.2 segundos
+# entre peticiones.
+# '''
 
 # PUNTO 6. Extraccion de coordenadas mediante OpenStreetMap
 
@@ -867,7 +866,7 @@ for i, fila in estadios.iterrows():
 # Cargamos los datos de los partidos
 partidos = pd.read_excel("partidosWC26.xlsx")
 
-st.set_page_config(page_title="Mundial 2026 - Estadios",page_icon="⚽",layout="wide")
+
 st.title("Estadios del Mundial 2026")
 
 # Creamos el desplegabñe para poder seleccionar la ronda
@@ -888,6 +887,12 @@ resumen = partidos.groupby("estadio").agg(num_partidos=("estadio", "count"),num_
 # Unimos las coordenadas con las estadisticas de cada estadio
 datos_mapa = estadios.merge(resumen, on="estadio", how="inner")
 
+col1, col2, col3 = st.columns(3)
+
+col1.metric("Estadios", len(datos_mapa))
+col2.metric("Partidos", int(datos_mapa["num_partidos"].sum()))
+col3.metric("Goles", int(datos_mapa["num_goles"].sum()))
+
 # Creamos el mapa interactivo
 fig = px.scatter_geo(
     datos_mapa,
@@ -898,7 +903,8 @@ fig = px.scatter_geo(
     color="num_goles",
     hover_data=["ciudad", "pais", "num_partidos", "num_goles"],
     scope="north america",
-    size_max=45,
+    size_max=28,
+    height=750,
     color_continuous_scale="Viridis",
     labels={"num_partidos": "Partidos disputados","num_goles": "Goles marcados","ciudad": "Ciudad","pais": "Pais"},
     title="Distribucion de partidos y goles por estadio")
