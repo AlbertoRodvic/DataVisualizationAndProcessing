@@ -1,62 +1,66 @@
-# PUNTO 2. Analisis de las APIs (enunciado actualizado)
-# Documentacion: https://www.api-football.com/documentation-v3
-# https://www.football-data.org/documentation/quickstart
-# https://docs.football-data.org/general/v4/team.html
-# https://docs.football-data.org/general/v4/policies.html
-# https://docs.football-data.org/general/v4/lookup_tables.html#_response_headers
-# Football-data.org usa https://api.football-data.org/v4 y la cabecera X-Auth-Token.
-# Su token es distinto de la clave de API-FOOTBALL. El plan gratuito incluye
-# el Mundial y las cinco grandes ligas, con diez llamadas por minuto.
-# Las pausas se ajustan a X-RequestCounter-Reset (segundos hasta el reinicio) y
-# x-requests-available-minute (peticiones restantes, observado en la API).
-# Tambien se admite X-RequestsAvailable, el nombre indicado en la documentacion.
-# Ante un 429 se respeta Retry-After, tanto en segundos como en fecha HTTP.
-# Si no llegan cabeceras utilizables, se mantiene una pausa conservadora de 6,2 s.
-# /competitions/WC/teams?season=2026 obtiene las selecciones; /teams/{id}
-# devuelve su squad, con id, name, nationality y dateOfBirth de los jugadores.
-# /competitions/{codigo}/teams?season=2025 identifica los clubes de cada liga
-# en 2025/26, la temporada anterior al Mundial. Codigos: PD, PL, BL1, SA y FL1.
-# Si una lista no incluye squad, se consulta /teams/{id}, una vez por equipo.
-# Asi se descargan plantillas completas en lugar de consultar persona a persona.
-# Las plantillas de /teams/{id} son actuales: sirven para identificar personas
-# y fechas inmutables, pero no prueban su club en junio de 2026. Para asignar la
-# liga se cruza el club del Excel con el catalogo de clubes de la temporada elegida.
-# El censo del nuevo punto 3 se obtiene de las selecciones de WC, temporada 2026:
-# ya no es obligatorio partir del Excel. Se cruzan los ID de sus jugadores con
-# los de las cinco ligas, evitando depender de nombres completos o abreviados.
-# Si las cinco listas estan completas, quien no aparece pertenece a otras ligas
-# segun las plantillas consultadas. Con listas incompletas no se supone esto.
-# El Excel se conserva como apoyo para los partidos disputados; los casos que
-# no se pueden cruzar se indican como desconocidos, no como cero partidos.
-# Las respuestas de football-data se reutilizan solo en memoria; no se guardan.
-# Si una temporada no esta autorizada, se informa; no se sustituye por otra.
-# Los puntos 3 y 4 usan el censo de la API si se facilita su token. Se distingue entre
-# convocados y jugadores con partidos_jugados > 0. La comparacion historica usa
-# convocados, pues los denominadores dados son jugadores totales: 736 y 831.
-# Los datos de 2018 (385/736) y 2022 (417/831) son los del enunciado.
+'''
+Ejecucion de los puntos 2, 3 y 4: python entrega_4.py
+Ejecucion de los puntos 5, 6 y 7: streamlit run entrega_4.py
 
-# API-FOOTBALL se conserva como alternativa y para aprovechar la cache anterior.
-# La API devuelve JSON y requiere la cabecera x-apisports-key en cada consulta.
-# Su URL base es https://v3.football.api-sports.io.
-# /players/profiles?search=apellido&page=n devuelve hasta 250 perfiles por pagina
-# y no requiere temporada. Incluye player.birth.date (YYYY-MM-DD),
-# player.height (cm) y player.weight (kg). search exige al menos cuatro caracteres.
-# Se recorre paging.total para recuperar todos los resultados de cada apellido.
-# Primero se aprovechan los perfiles ya guardados y solo se buscan pendientes.
-# Una busqueda sirve para todos los jugadores con ese apellido, no solo uno.
-# La cache anterior de /players y /teams sigue utilizandose para los cruces,
-# pero ya no se descargan plantillas completas ni se consulta por temporada.
-# Los nombres pueden estar abreviados: se contrastan nombre y nacionalidad o
-# seleccion. Las coincidencias ambiguas no se asignan automaticamente.
-# El plan gratuito ofrece 100 llamadas diarias y las primeras tres paginas de
-# /players. En diciembre de 2026 permite temporadas 2022-2024, pero no 2026.
-# La busqueda de perfiles evita depender de esas temporadas y mantiene el Excel de 2026.
-# Altura y peso corresponden al perfil publicado, no a una medicion en 2026.
-# /status y las cabeceras de respuesta permiten controlar la cuota disponible.
-# Un HTTP 200 puede contener errors; null o falta de coincidencia se indican
-# como datos ausentes. Se guardan respuestas para reanudar sin repetir llamadas.
-# No se deduce la fecha de nacimiento a partir de la edad ni se imputan medidas.
-# '''
+PUNTO 2. Analisis de las APIs
+Documentacion: https://www.api-football.com/documentation-v3
+https://www.football-data.org/documentation/quickstart
+https://docs.football-data.org/general/v4/team.html
+https://docs.football-data.org/general/v4/policies.html
+https://docs.football-data.org/general/v4/lookup_tables.html#_response_headers
+Football-data.org usa https://api.football-data.org/v4 y la cabecera X-Auth-Token.
+Su token es distinto de la clave de API-FOOTBALL. El plan gratuito incluye
+el Mundial y las cinco grandes ligas, con diez llamadas por minuto.
+Las pausas se ajustan a X-RequestCounter-Reset (segundos hasta el reinicio) y
+x-requests-available-minute (peticiones restantes, observado en la API).
+Tambien se admite X-RequestsAvailable, el nombre indicado en la documentacion.
+Ante un 429 se respeta Retry-After, tanto en segundos como en fecha HTTP.
+Si no llegan cabeceras utilizables, se mantiene una pausa conservadora de 6,2 s.
+/competitions/WC/teams?season=2026 obtiene las selecciones; /teams/{id}
+devuelve su squad, con id, name, nationality y dateOfBirth de los jugadores.
+/competitions/{codigo}/teams?season=2025 identifica los clubes de cada liga
+en 2025/26, la temporada anterior al Mundial. Codigos: PD, PL, BL1, SA y FL1.
+Si una lista no incluye squad, se consulta /teams/{id}, una vez por equipo.
+Asi se descargan plantillas completas en lugar de consultar persona a persona.
+Las plantillas de /teams/{id} son actuales: sirven para identificar personas
+y fechas inmutables, pero no prueban su club en junio de 2026. Para asignar la
+liga se cruza el club del Excel con el catalogo de clubes de la temporada elegida.
+El censo del nuevo punto 3 se obtiene de las selecciones de WC, temporada 2026:
+ya no es obligatorio partir del Excel. Se cruzan los ID de sus jugadores con
+los de las cinco ligas, evitando depender de nombres completos o abreviados.
+Si las cinco listas estan completas, quien no aparece pertenece a otras ligas
+segun las plantillas consultadas. Con listas incompletas no se supone esto.
+El Excel se conserva como apoyo para los partidos disputados; los casos que
+no se pueden cruzar se indican como desconocidos, no como cero partidos.
+Las respuestas de football-data se reutilizan solo en memoria; no se guardan.
+Si una temporada no esta autorizada, se informa; no se sustituye por otra.
+Los puntos 3 y 4 usan el censo de la API si se facilita su token. Se distingue entre
+convocados y jugadores con partidos_jugados > 0. La comparacion historica usa
+convocados, pues los denominadores dados son jugadores totales: 736 y 831.
+Los datos de 2018 (385/736) y 2022 (417/831) son los del enunciado.
+
+API-FOOTBALL se conserva como alternativa y para aprovechar la cache anterior.
+La API devuelve JSON y requiere la cabecera x-apisports-key en cada consulta.
+Su URL base es https://v3.football.api-sports.io.
+/players/profiles?search=apellido&page=n devuelve hasta 250 perfiles por pagina
+y no requiere temporada. Incluye player.birth.date (YYYY-MM-DD),
+player.height (cm) y player.weight (kg). search exige al menos cuatro caracteres.
+Se recorre paging.total para recuperar todos los resultados de cada apellido.
+Primero se aprovechan los perfiles ya guardados y solo se buscan pendientes.
+Una busqueda sirve para todos los jugadores con ese apellido, no solo uno.
+La cache anterior de /players y /teams sigue utilizandose para los cruces,
+pero ya no se descargan plantillas completas ni se consulta por temporada.
+Los nombres pueden estar abreviados: se contrastan nombre y nacionalidad o
+seleccion. Las coincidencias ambiguas no se asignan automaticamente.
+El plan gratuito ofrece 100 llamadas diarias y las primeras tres paginas de
+/players. En diciembre de 2026 permite temporadas 2022-2024, pero no 2026.
+La busqueda de perfiles evita depender de esas temporadas y mantiene el Excel de 2026.
+Altura y peso corresponden al perfil publicado, no a una medicion en 2026.
+/status y las cabeceras de respuesta permiten controlar la cuota disponible.
+Un HTTP 200 puede contener errors; null o falta de coincidencia se indican
+como datos ausentes. Se guardan respuestas para reanudar sin repetir llamadas.
+No se deduce la fecha de nacimiento a partir de la edad ni se imputan medidas.
+'''
 
 import json
 import re
@@ -70,7 +74,6 @@ import requests
 from pathlib import Path
 import streamlit as st
 import plotly.express as px
-st.set_page_config(page_title="Mundial 2026 - Estadios",page_icon="⚽",layout="wide")
 
 OPENSTREETMAP = "https://nominatim.openstreetmap.org/search"
 
@@ -98,7 +101,7 @@ ALIAS_PAISES = {
 
 
 def normalizar(valor):
-    """Clave auxiliar: el texto original del Excel no se altera."""
+    '''Clave auxiliar: el texto original del Excel no se altera.'''
     if valor is None or pd.isna(valor):
         return ""
     texto = str(valor).lower().strip()
@@ -156,7 +159,7 @@ def equipos_guardados(cache):
 
 
 def buscar_candidatos(nombre, seleccion, perfiles, equipos):
-    """Solo coincidencias exactas o inclusión de nombres completos; sin fuzzy."""
+    '''Solo coincidencias exactas o inclusión de nombres completos; sin fuzzy.'''
     buscado = normalizar(nombre)
     if not buscado:
         return []
@@ -174,8 +177,10 @@ def buscar_candidatos(nombre, seleccion, perfiles, equipos):
         nombre_pila = normalizar(jugador.get("firstname"))
         nombres = [nombre_api, normalizar(
             str(jugador.get("firstname") or "") + " " + str(jugador.get("lastname") or ""))]
-        # El Excel combina a veces nombre y apodo: Pedro Pedri / Pablo Gavi.
-        # Se construye únicamente a partir de nombres publicados por la API.
+        '''
+        El Excel combina a veces nombre y apodo: Pedro Pedri / Pablo Gavi.
+        Se construye únicamente a partir de nombres publicados por la API.
+        '''
         if nombre_pila and len(nombre_api.split()) == 1:
             nombres.extend([nombre_pila + " " + nombre_api,
                             nombre_pila.split()[0] + " " + nombre_api,
@@ -196,7 +201,7 @@ def medida(valor, minimo, maximo):
 
 
 def enriquecer(datos, cache):
-    """Añade columnas al DataFrame original manteniendo orden, índice y filas."""
+    '''Añade columnas al DataFrame original manteniendo orden, índice y filas.'''
     perfiles, equipos = perfiles_guardados(cache), equipos_guardados(cache)
     fechas, alturas, pesos, ids, estados = [], [], [], [], []
     for indice in datos.index:
@@ -242,7 +247,7 @@ def enriquecer(datos, cache):
 
 
 def preparar_api(clave):
-    """Carga las respuestas guardadas y prepara la cabecera de autenticacion."""
+    '''Carga las respuestas guardadas y prepara la cabecera de autenticacion.'''
     try:
         with open(CACHE, "r", encoding="utf-8") as archivo:
             cache = json.load(archivo)
@@ -253,7 +258,7 @@ def preparar_api(clave):
 
 
 def consultar(api, endpoint, parametros=None):
-    """Consulta con requests; reutiliza las respuestas y controla la cuota."""
+    '''Consulta con requests; reutiliza las respuestas y controla la cuota.'''
     if parametros is None:
         parametros = {}
     identificador = endpoint + "?" + json.dumps(parametros, sort_keys=True)
@@ -284,7 +289,7 @@ def consultar(api, endpoint, parametros=None):
 
 
 def extraer_jugadores(jugadores, api):
-    """Punto 3: aprovecha la cache y busca por apellido solo los pendientes."""
+    '''Punto 3: aprovecha la cache y busca por apellido solo los pendientes.'''
     jugadores = enriquecer(jugadores, api["cache"])
     apellidos = []
     cuota_comprobada = False
@@ -330,7 +335,7 @@ def extraer_jugadores(jugadores, api):
 
 
 def graficar_nacimientos(jugadores):
-    """Punto 3 actualizado: un unico grafico con todas las selecciones."""
+    '''Punto 3 actualizado: un unico grafico con todas las selecciones.'''
     censo = jugadores.drop_duplicates(["nombre_jugador", "seleccion_nacional"])
     fechas = pd.to_datetime(censo["fecha_nacimiento"], errors="coerce").dropna()
     conocidos, total = len(fechas), len(censo)
@@ -357,7 +362,7 @@ def graficar_nacimientos(jugadores):
 
 
 def actualizar_pausa(api, cabeceras, bloqueado=False):
-    """Planifica la siguiente peticion segun la cuota comunicada por el servidor."""
+    '''Planifica la siguiente peticion segun la cuota comunicada por el servidor.'''
     cabeceras = {nombre.lower(): str(valor).strip() for nombre, valor in cabeceras.items()}
     restantes = cabeceras.get("x-requests-available-minute", cabeceras.get("x-requestsavailable", ""))
     reinicio = cabeceras.get("x-requestcounter-reset", "")
@@ -386,7 +391,7 @@ def actualizar_pausa(api, cabeceras, bloqueado=False):
 
 
 def esperar_peticion(api):
-    """Espera solo lo necesario; una respuesta en memoria no consume cuota."""
+    '''Espera solo lo necesario; una respuesta en memoria no consume cuota.'''
     espera = max(0, api.get("proxima_peticion", 0) - time.time())
     if espera > 0:
         print(f"Esperando {espera:.1f} segundos para respetar la cuota de football-data.org...")
@@ -397,7 +402,7 @@ def esperar_peticion(api):
 
 
 def consultar_football_data(api, endpoint, parametros=None):
-    """Peticiones de football-data, reutilizadas en memoria durante la ejecucion."""
+    '''Peticiones de football-data, reutilizadas en memoria durante la ejecucion.'''
     if parametros is None:
         parametros = {}
     identificador = endpoint + "?" + json.dumps(parametros, sort_keys=True)
@@ -428,7 +433,7 @@ def consultar_football_data(api, endpoint, parametros=None):
 
 
 def normalizar_club(nombre):
-    """Compara nombres oficiales y abreviados sin asignar ligas manualmente."""
+    '''Compara nombres oficiales y abreviados sin asignar ligas manualmente.'''
     palabras = normalizar(nombre).split()
     quitar = ["fc", "cf", "afc", "ac", "sc", "as", "ss", "ssc", "acf", "cfc",
               "rc", "cd", "ud", "us", "sv", "vfb", "vfl", "osc", "f", "c",
@@ -446,7 +451,7 @@ def normalizar_club(nombre):
 
 
 def registrar_plantilla(equipo, perfiles, selecciones, filas, liga=None):
-    """Adapta un squad al cruce de nombres ya utilizado en el script."""
+    '''Adapta un squad al cruce de nombres ya utilizado en el script.'''
     for jugador in equipo.get("squad", []) or []:
         identificador = jugador.get("id")
         if identificador is None or not jugador.get("name"):
@@ -472,7 +477,7 @@ def registrar_plantilla(equipo, perfiles, selecciones, filas, liga=None):
 
 
 def descargar_football_data(token):
-    """Obtiene clubes y plantillas por grupos; no escribe archivos ni exige varios dias."""
+    '''Obtiene clubes y plantillas por grupos; no escribe archivos ni exige varios dias.'''
     api = {"headers": {"X-Auth-Token": token}, "respuestas": {}, "consultas": 0}
     perfiles, selecciones, catalogo, filas, avisos = {}, {}, [], [], []
     ligas_completas = []
@@ -537,7 +542,7 @@ def descargar_football_data(token):
 
 
 def completar_football_data(jugadores, perfiles, selecciones):
-    """Completa nacimientos sin confundir los identificadores de las dos APIs."""
+    '''Completa nacimientos sin confundir los identificadores de las dos APIs.'''
     jugadores["fd_player_id"] = None
     jugadores["fuente_fecha"] = "No disponible"
     jugadores.loc[jugadores["fecha_nacimiento"].notna(), "fuente_fecha"] = "API-FOOTBALL (cache)"
@@ -570,7 +575,7 @@ def completar_football_data(jugadores, perfiles, selecciones):
 
 
 def asignar_ligas(jugadores, catalogo):
-    """La liga corresponde al club del Excel, no al club actual del perfil."""
+    '''La liga corresponde al club del Excel, no al club actual del perfil.'''
     clubes = {}
     for registro in catalogo:
         clave = registro["clave_club"]
@@ -587,7 +592,7 @@ def asignar_ligas(jugadores, catalogo):
 
 
 def crear_censo_mundial(excel, perfiles, selecciones, plantillas, ligas_completas):
-    """Censo API y cruce por ID: no se descarta a nadie por no coincidir su nombre."""
+    '''Censo API y cruce por ID: no se descarta a nadie por no coincidir su nombre.'''
     nombres_selecciones = {}
     for seleccion in excel["seleccion_nacional"].dropna().unique():
         nombres_selecciones[normalizar_pais(seleccion)] = seleccion
@@ -639,7 +644,7 @@ def crear_censo_mundial(excel, perfiles, selecciones, plantillas, ligas_completa
 
 
 def analizar_ligas(jugadores, plantillas):
-    """Punto 4: representacion global, por seleccion y comparacion con 2018/2022."""
+    '''Punto 4: representacion global, por seleccion y comparacion con 2018/2022.'''
     censo = jugadores.drop_duplicates(["nombre_jugador", "seleccion_nacional"]).copy()
     censo["disputo"] = pd.to_numeric(censo["partidos_jugados"], errors="coerce").gt(0)
     partidos_desconocidos = pd.to_numeric(censo["partidos_jugados"], errors="coerce").isna().sum()
@@ -720,199 +725,196 @@ def analizar_ligas(jugadores, plantillas):
         figura_selecciones.tight_layout()
     return resumen, por_seleccion, historico
 
-# PUNTO 5. Analisis de la API de OpenStreetMap
+'''
+PUNTO 5. Analisis de la API de OpenStreetMap
 
-# Documentacion:
-# https://wiki.openstreetmap.org/wiki/API_v0.6
-# https://nominatim.org/release-docs/latest/api/Search/
+Documentacion:
+https://wiki.openstreetmap.org/wiki/API_v0.6
+https://nominatim.org/release-docs/latest/api/Search/
 
-# Para obtener las coordenadas de los estadios utilizamos Nominatim,
-# el servicio de geocodificacion de OpenStreetMap.
+Para obtener las coordenadas de los estadios utilizamos Nominatim,
+el servicio de geocodificacion de OpenStreetMap.
 
-# No requiere usuario ni API key. Las consultas se realizan mediante
-# peticiones GET utilizando los siguientes parametros:
+No requiere usuario ni API key. Las consultas se realizan mediante
+peticiones GET utilizando los siguientes parametros:
 
-# - q: nombre del estadio que queremos buscar.
-# - countrycodes: codigo del pais en el que se encuentra.
-# - format: formato de la respuesta (JSON).
-# - limit: numero maximo de resultados.
+- q: nombre del estadio que queremos buscar.
+- countrycodes: codigo del pais en el que se encuentra.
+- format: formato de la respuesta (JSON).
+- limit: numero maximo de resultados.
 
-# De la respuesta obtenemos los campos lat y lon, correspondientes
-# a la latitud y longitud del estadio.
+De la respuesta obtenemos los campos lat y lon, correspondientes
+a la latitud y longitud del estadio.
 
-# Utilizamos una cabecera User-Agent para identificar la aplicacion,
-# una cache para evitar repetir consultas y una pausa de 1.2 segundos
-# entre peticiones.
-# '''
+Utilizamos una cabecera User-Agent para identificar la aplicacion,
+una cache para evitar repetir consultas y una pausa de 1.2 segundos
+entre peticiones.
+'''
 
-# PUNTO 6. Extraccion de coordenadas mediante OpenStreetMap
+if st.runtime.exists():
+    st.set_page_config(page_title="Mundial 2026 - Estadios",page_icon="⚽",layout="wide")
+    # PUNTO 6. Extraccion de coordenadas mediante OpenStreetMap
 
-# Cargamos los datos de los estadios y los convertimos a Excel
-venues = pd.read_csv("worldcup_venues.csv", sep=";")
-venues.to_excel("worldcup_venues.xlsx", index=False)
+    # Cargamos el Excel de estadios
+    venues = pd.read_excel("worldcup_venues.xlsx")
+    estadios = venues[["stadium_name", "city", "country"]].copy()
 
-venues = pd.read_excel("worldcup_venues.xlsx")
-estadios = venues[["stadium_name", "city", "country"]].copy()
+    # Eliminamos los valores nulos y los estadios repetidos
+    estadios = estadios.dropna(subset=["stadium_name"])
+    estadios = estadios.drop_duplicates(subset=["stadium_name"])
+    estadios = estadios.rename(columns={"stadium_name": "estadio", "city": "ciudad", "country": "pais"})
+    estadios = estadios.reset_index(drop=True)
 
-# Eliminamos los valores nulos y los estadios repetidos
-estadios = estadios.dropna(subset=["stadium_name"])
-estadios = estadios.drop_duplicates(subset=["stadium_name"])
-estadios = estadios.rename(columns={"stadium_name": "estadio", "city": "ciudad", "country": "pais"})
-estadios = estadios.reset_index(drop=True)
+    # Creamos una cache para evitar repetir consultas
+    archivo_cache = Path("cache_estadios.json")
+    headers = {"User-Agent": "ProyectoUniversitarioMundial2026/1.0"}
 
-# Creamos una cache para evitar repetir consultas
-archivo_cache = Path("cache_estadios.json")
-headers = {"User-Agent": "ProyectoUniversitarioMundial2026/1.0"}
+    # Recuperamos (si hay) las coordenadas
+    if archivo_cache.exists():
+        cache = json.loads(archivo_cache.read_text())
+    else:
+        cache = {}
 
-# Recuperamos (si hay) las coordenadas
-if archivo_cache.exists():
-    cache = json.loads(archivo_cache.read_text())
-else:
-    cache = {}
+    # Inicializamos las coordenadas
+    estadios["latitud"] = float("nan")
+    estadios["longitud"] = float("nan")
 
-# Inicializamos las coordenadas
-estadios["latitud"] = float("nan")
-estadios["longitud"] = float("nan")
+    # Nombres alternativos de los estadios de México y Canadá
+    nombres_alternativos = {
+        "vancouver": ["BC Place"],
+        "mexico city": ["Estadio Azteca", "Estadio Banorte"],
+        "ciudad de méxico": ["Estadio Azteca", "Estadio Banorte"],
+        "ciudad de mexico": ["Estadio Azteca", "Estadio Banorte"],
+        "guadalajara": ["Estadio Akron"],
+        "toronto": ["BMO Field"],
+        "zapopan": ["Estadio Akron"],
+        "monterrey": ["Estadio BBVA"],
+        "guadalupe": ["Estadio BBVA"]}
 
-# Nombres alternativos de los estadios de México y Canadá
-nombres_alternativos = {
-    "vancouver": ["BC Place"],
-    "mexico city": ["Estadio Azteca", "Estadio Banorte"],
-    "ciudad de méxico": ["Estadio Azteca", "Estadio Banorte"],
-    "ciudad de mexico": ["Estadio Azteca", "Estadio Banorte"],
-    "guadalajara": ["Estadio Akron"],
-    "toronto": ["BMO Field"],     
-    "zapopan": ["Estadio Akron"],
-    "monterrey": ["Estadio BBVA"],
-    "guadalupe": ["Estadio BBVA"]}
+    codigos_paises = {
+        "usa": "us",
+        "united states": "us",
+        "united states of america": "us",
+        "estados unidos": "us",
+        "can": "ca",
+        "canada": "ca",
+        "canadá": "ca",
+        "mex": "mx",
+        "mexico": "mx",
+        "méxico": "mx"}
 
-codigos_paises = {
-    "usa": "us",
-    "united states": "us",
-    "united states of america": "us",
-    "estados unidos": "us",
-    "can": "ca",
-    "canada": "ca",
-    "canadá": "ca",
-    "mex": "mx",
-    "mexico": "mx",
-    "méxico": "mx"}
+    # Buscamos las coordenadas de cada estadio
+    with st.spinner("Cargando las coordenadas de los estadios..."):
+        for i, fila in estadios.iterrows():
 
-# Buscamos las coordenadas de cada estadio
-for i, fila in estadios.iterrows():
+            nombre = fila["estadio"]
+            ciudad = fila["ciudad"]
+            pais = fila["pais"]
 
-    nombre = fila["estadio"]
-    ciudad = fila["ciudad"]
-    pais = fila["pais"]
+            codigo = codigos_paises[pais.strip().lower()]
 
-    codigo = codigos_paises[pais.strip().lower()]
+            nombres = [nombre.split("(")[1].split(")")[0].strip()] if "(" in nombre else [nombre.strip()]
 
-    nombres = [nombre.split("(")[0].strip()]
+            # Añadimos los nombres alternativos del diccionario
+            nombres = nombres_alternativos.get(ciudad.strip().lower(), []) + nombres
 
-    # Añadimos el nombre alternativo entre parentesis
-    if "(" in nombre:
-        nombres.append(nombre.split("(")[1].split(")")[0].strip())
+            # Eliminamos nombres repetidos
+            nombres = list(dict.fromkeys(nombres))
 
-    # Añadimos los nombres alternativos del diccionario
-    nombres = nombres_alternativos.get(ciudad.strip().lower(), []) + nombres
+            for nombre in nombres:
 
-    # Eliminamos nombres repetidos
-    nombres = list(dict.fromkeys(nombres))
+                parametros = {
+                    "q": f"{nombre}, {ciudad}",
+                    "countrycodes": codigo,
+                    "format": "jsonv2",
+                    "limit": 10
+                }
 
-    for nombre in nombres:
+                consulta = json.dumps(parametros, sort_keys=True)
 
-        parametros = {
-            "q": nombre,
-            "countrycodes": codigo,
-            "format": "jsonv2",
-            "limit": 10
-        }
+                # Realizamos la consulta si no esta guardada
+                if consulta not in cache:
 
-        consulta = json.dumps(parametros, sort_keys=True)
+                    respuesta = requests.get(
+                        OPENSTREETMAP,
+                        params=parametros,
+                        headers=headers,
+                        timeout=10
+                    )
 
-        # Realizamos la consulta si no esta guardada
-        if consulta not in cache:
+                    respuesta.raise_for_status()
+                    cache[consulta] = respuesta.json()
 
-            respuesta = requests.get(
-                OPENSTREETMAP,
-                params=parametros,
-                headers=headers,
-                timeout=10
-            )
+                    archivo_cache.write_text(json.dumps(cache))
+                    time.sleep(1.2)
 
-            respuesta.raise_for_status()
-            cache[consulta] = respuesta.json()
+                datos = cache[consulta]
 
-            archivo_cache.write_text(json.dumps(cache))
-            time.sleep(1.2)
+                # Seleccionamos los resultados correspondientes a estadios
+                candidatos = [
+                    dato for dato in datos
+                    if dato.get("type") == "stadium"
+                    or dato.get("addresstype") == "stadium"]
 
-        datos = cache[consulta]
+                if len(candidatos) > 0:
 
-        # Seleccionamos los resultados correspondientes a estadios
-        candidatos = [
-            dato for dato in datos
-            if dato.get("type") == "stadium"
-            or dato.get("addresstype") == "stadium"]
+                    estadios.loc[i, "latitud"] = float(candidatos[0]["lat"])
+                    estadios.loc[i, "longitud"] = float(candidatos[0]["lon"])
 
-        if len(candidatos) > 0:
+                    break
 
-            estadios.loc[i, "latitud"] = float(candidatos[0]["lat"])
-            estadios.loc[i, "longitud"] = float(candidatos[0]["lon"])
+    # Apartado 7
 
-            break
-
-# Apartado 7
-
-# Cargamos los datos de los partidos
-partidos = pd.read_excel("partidosWC26.xlsx")
+    # Cargamos los datos de los partidos
+    partidos = pd.read_excel("partidosWC26.xlsx")
 
 
-st.title("Estadios del Mundial 2026")
+    st.title("Estadios del Mundial 2026")
 
-# Creamos el desplegabñe para poder seleccionar la ronda
-rondas = ["Todas"] + partidos["ronda"].dropna().unique().tolist()
+    # Creamos el desplegabñe para poder seleccionar la ronda
+    rondas = ["Todas"] + partidos["ronda"].dropna().unique().tolist()
 
-ronda = st.selectbox("Selecciona una ronda", rondas)
+    ronda = st.selectbox("Selecciona una ronda", rondas)
 
-# Filtramos los partidos segun la ronda seleccionada en el desplegable
-if ronda != "Todas":
-    partidos = partidos[partidos["ronda"] == ronda].copy()
+    # Filtramos los partidos segun la ronda seleccionada en el desplegable
+    if ronda != "Todas":
+        partidos = partidos[partidos["ronda"] == ronda].copy()
 
-# Calculamos los goles totales de cada partido
-partidos["goles"] = (partidos["marcador_local"] + partidos["marcador_visitante"])
+    # Calculamos los goles totales de cada partido
+    partidos["goles"] = (partidos["marcador_local"] + partidos["marcador_visitante"])
 
-# Agrupamos los partidos por estadio
-resumen = partidos.groupby("estadio").agg(num_partidos=("estadio", "count"),num_goles=("goles", "sum")).reset_index()
+    # Agrupamos los partidos por estadio
+    resumen = partidos.groupby("estadio").agg(num_partidos=("estadio", "count"),num_goles=("goles", "sum")).reset_index()
 
-# Unimos las coordenadas con las estadisticas de cada estadio
-datos_mapa = estadios.merge(resumen, on="estadio", how="inner")
+    # Unimos las coordenadas con las estadisticas de cada estadio
+    datos_mapa = estadios.merge(resumen, on="estadio", how="inner")
 
-col1, col2, col3 = st.columns(3)
+    col1, col2, col3 = st.columns(3)
 
-col1.metric("Estadios", len(datos_mapa))
-col2.metric("Partidos", int(datos_mapa["num_partidos"].sum()))
-col3.metric("Goles", int(datos_mapa["num_goles"].sum()))
+    col1.metric("Estadios", len(datos_mapa))
+    col2.metric("Partidos", int(datos_mapa["num_partidos"].sum()))
+    col3.metric("Goles", int(datos_mapa["num_goles"].sum()))
 
-# Creamos el mapa interactivo
-fig = px.scatter_geo(
-    datos_mapa,
-    lat="latitud",
-    lon="longitud",
-    hover_name="estadio",
-    size="num_partidos",
-    color="num_goles",
-    hover_data=["ciudad", "pais", "num_partidos", "num_goles"],
-    scope="north america",
-    size_max=28,
-    height=750,
-    color_continuous_scale="Viridis",
-    labels={"num_partidos": "Partidos disputados","num_goles": "Goles marcados","ciudad": "Ciudad","pais": "Pais"},
-    title="Distribucion de partidos y goles por estadio")
+    # Creamos el mapa interactivo
+    fig = px.scatter_geo(
+        datos_mapa,
+        lat="latitud",
+        lon="longitud",
+        hover_name="estadio",
+        size="num_partidos",
+        color="num_goles",
+        hover_data=["ciudad", "pais", "num_partidos", "num_goles"],
+        scope="north america",
+        size_max=28,
+        height=750,
+        color_continuous_scale="Viridis",
+        labels={"num_partidos": "Partidos disputados","num_goles": "Goles marcados","ciudad": "Ciudad","pais": "Pais"},
+        title="Distribucion de partidos y goles por estadio")
 
-# Mostramos el mapa en Streamlit
-st.plotly_chart(fig, use_container_width=True)
+    # Mostramos el mapa en Streamlit
+    st.plotly_chart(fig, use_container_width=True)
 
-if __name__ == "__main__":
+if __name__ == "__main__" and not st.runtime.exists():
     # Ejecutar: python entrega_4.py. Solo se modifican datos en memoria al usar football-data.
     jugadores = pd.read_excel(EXCEL)
     requeridas = {"nombre_jugador", "seleccion_nacional", "club_jugador", "partidos_jugados"}

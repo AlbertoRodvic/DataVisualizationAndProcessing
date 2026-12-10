@@ -1,3 +1,27 @@
-Datasets de Trabajo-20261001
-*.pdf
-.vscode
+# Configuracion local y entornos
+.vscode/
+.idea/
+.venv/
+venv/
+
+# Archivos generados por Python y Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Credenciales locales
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Temporales de Office y otros programas
+~$*
+*.tmp
+*.log
+
+# Cache opcional de la alternativa API-FOOTBALL
+/respuestas_api.json
+
+# Datasets originales locales
+/Datasets de Trabajo-20261001/
