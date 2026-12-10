@@ -720,7 +720,6 @@ def analizar_ligas(jugadores, plantillas):
         figura_selecciones.tight_layout()
     return resumen, por_seleccion, historico
 
-############################################################### a partir de aquí Sara
 '''
 PUNTO 5. Analisis de la API de OpenStreetMap
 
@@ -746,6 +745,8 @@ Utilizamos una cabecera User-Agent para identificar la aplicacion,
 una cache para evitar repetir consultas y una pausa de 1.2 segundos
 entre peticiones.
 '''
+
+# PUNTO 6. Extraccion de coordenadas mediante OpenStreetMap
 
 # Cargamos los datos de los estadios y los convertimos a Excel
 venues = pd.read_csv("worldcup_venues.csv", sep=";")
@@ -805,7 +806,7 @@ for i, fila in estadios.iterrows():
     ciudad = fila["ciudad"]
     pais = fila["pais"]
 
-    codigo = codigos_paises[pais.upper()]
+    codigo = codigos_paises[pais.strip().lower()]
 
     nombres = [nombre.split("(")[0].strip()]
 
@@ -814,7 +815,7 @@ for i, fila in estadios.iterrows():
         nombres.append(nombre.split("(")[1].split(")")[0].strip())
 
     # Añadimos los nombres alternativos del diccionario
-    nombres = nombres_alternativos.get(ciudad, []) + nombres
+    nombres = nombres_alternativos.get(ciudad.strip().lower(), []) + nombres
 
     # Eliminamos nombres repetidos
     nombres = list(dict.fromkeys(nombres))
@@ -865,6 +866,8 @@ for i, fila in estadios.iterrows():
 
 # Cargamos los datos de los partidos
 partidos = pd.read_excel("partidosWC26.xlsx")
+
+st.set_page_config(page_title="Mundial 2026 - Estadios",page_icon="⚽",layout="wide")
 st.title("Estadios del Mundial 2026")
 
 # Creamos el desplegabñe para poder seleccionar la ronda
@@ -897,6 +900,7 @@ fig = px.scatter_geo(
     scope="north america",
     size_max=45,
     color_continuous_scale="Viridis",
+    labels={"num_partidos": "Partidos disputados","num_goles": "Goles marcados","ciudad": "Ciudad","pais": "Pais"},
     title="Distribucion de partidos y goles por estadio")
 
 # Mostramos el mapa en Streamlit
